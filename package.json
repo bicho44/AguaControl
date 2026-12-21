@@ -22,6 +22,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.18.8",
     "react-sortablejs": "^6.1.4",
     "recharts": "2.12.7",
     "sortablejs": "^1.15.7"

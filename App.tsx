@@ -1,25 +1,8 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy, useCallback } from 'react';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
-import DashboardView from './views/DashboardView';
-import RemitosView from './views/RemitosView';
-import ClientesView from './views/ClientesView';
-import UsuariosView from './views/UsuariosView';
-import ProductosView from './views/ProductosView';
-import ServiciosView from './views/ServiciosView';
-import FacturacionView from './views/FacturacionView';
-import FacturasListView from './views/FacturasListView';
-import ImportarView from './views/ImportarView';
-import CajaView from './views/CajaView';
-import SettingsView from './views/SettingsView';
-import ContratosView from './views/ContratosView';
-import RutasView from './views/RutasView';
-import GestionStockView from './views/GestionStockView';
-import SystemLogsView from './views/SystemLogsView'; // Nueva vista
 import LoginView from './views/LoginView';
 import SetupView from './views/SetupView';
-import MyProfileView from './views/MyProfileView';
-import MyCustomerAccountView from './views/MyCustomerAccountView';
 import plugins, { isPluginEnabled } from './plugins';
 import { DataStoreProvider, useDataStore } from './hooks/useDataStore';
 import { View, Rol, LogLevel } from './types';
@@ -28,9 +11,34 @@ import { NotificationProvider, useNotification } from './context/NotificationCon
 import Notification from './components/Notification';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { app as firebaseApp } from './firebase/config';
+import { getPathFromView, getViewFromPath } from './src/core/router/routes';
+
+const DashboardView = lazy(() => import('./views/DashboardView'));
+const RemitosView = lazy(() => import('./views/RemitosView'));
+const ClientesView = lazy(() => import('./views/ClientesView'));
+const UsuariosView = lazy(() => import('./views/UsuariosView'));
+const ProductosView = lazy(() => import('./views/ProductosView'));
+const ServiciosView = lazy(() => import('./views/ServiciosView'));
+const FacturacionView = lazy(() => import('./views/FacturacionView'));
+const FacturasListView = lazy(() => import('./views/FacturasListView'));
+const ImportarView = lazy(() => import('./views/ImportarView'));
+const CajaView = lazy(() => import('./views/CajaView'));
+const SettingsView = lazy(() => import('./views/SettingsView'));
+const ContratosView = lazy(() => import('./views/ContratosView'));
+const RutasView = lazy(() => import('./views/RutasView'));
+const GestionStockView = lazy(() => import('./views/GestionStockView'));
+const SystemLogsView = lazy(() => import('./views/SystemLogsView'));
+const MyProfileView = lazy(() => import('./views/MyProfileView'));
+const MyCustomerAccountView = lazy(() => import('./views/MyCustomerAccountView'));
 
 // --- Configuración de la Versión ---
 const APP_VERSION = '2.9.0 (Integración Soplado)';
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="flex items-center justify-center py-16">
+    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vista...</div>
+  </div>
+);
 
 const NotificationContainer: React.FC = () => {
   const { notifications, removeNotification } = useNotification();
@@ -51,7 +59,12 @@ const NotificationContainer: React.FC = () => {
 
 function AppContent() {
   const { user, loading: authLoading, logout } = useAuth();
-  const [currentView, setCurrentView] = useState<View>('dashboard');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const currentView = getViewFromPath(location.pathname);
+  const setCurrentView = useCallback((view: View) => {
+    navigate(getPathFromView(view));
+  }, [navigate]);
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const dataStore = useDataStore();
   const { addLog } = dataStore;
@@ -91,11 +104,11 @@ function AppContent() {
   // ----------------------------
 
   useEffect(() => {
-    // Al iniciar sesión, siempre vamos al dashboard, independientemente del rol.
-    if (user) {
-      setCurrentView('dashboard');
+    // Normalize root path "/" to "/dashboard" while preserving deep links like "/remitos"
+    if (user && location.pathname === '/') {
+      navigate('/dashboard', { replace: true });
     }
-  }, [user]);
+  }, [user, location.pathname, navigate]);
 
   if (authLoading) {
       return <div className="flex h-screen items-center justify-center dark:bg-gray-900"><div className="text-primary-600 dark:text-white">Cargando...</div></div>;
@@ -446,7 +459,9 @@ function AppContent() {
             </button>
         </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          {renderView()}
+          <Suspense fallback={<ViewLoadingFallback />}>
+            {renderView()}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -466,14 +481,16 @@ function App() {
   }
 
   return (
-    <AuthProvider>
-      <DataStoreProvider>
-        <NotificationProvider>
-            <AppContent />
-            <NotificationContainer />
-        </NotificationProvider>
-      </DataStoreProvider>
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <DataStoreProvider>
+          <NotificationProvider>
+              <AppContent />
+              <NotificationContainer />
+          </NotificationProvider>
+        </DataStoreProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

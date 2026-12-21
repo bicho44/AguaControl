@@ -1,5 +1,6 @@
-
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { getPathFromView } from '../src/core/router/routes';
 import { ChartBarIcon } from './icons/ChartBarIcon';
 import { DocumentIcon } from './icons/DocumentIcon';
 import { UsersIcon } from './icons/UsersIcon';
@@ -112,19 +113,16 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isSideba
     <ul className="space-y-2 font-medium">
       {items.map(item => (
         <li key={item.view}>
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick(item.view);
-            }}
+          <Link
+            to={getPathFromView(item.view)}
+            onClick={() => onClose()}
             className={`flex items-center p-2 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group ${
               currentView === item.view ? 'bg-gray-200 dark:bg-gray-700' : ''
             }`}
           >
             <span className="text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white">{item.icon}</span>
             <span className="ms-3">{item.label}</span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -196,19 +194,16 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isSideba
                         <ul className="space-y-2 font-medium">
                             {pluginItems.map(plugin => (
                                 <li key={plugin.id}>
-                                    <a
-                                        href="#"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            handleNavClick(`plugin_${plugin.id}`);
-                                        }}
+                                    <Link
+                                        to={getPathFromView(`plugin_${plugin.id}`)}
+                                        onClick={() => onClose()}
                                         className={`flex items-center p-2 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group ${
                                             currentView === `plugin_${plugin.id}` ? 'bg-gray-200 dark:bg-gray-700' : ''
                                         }`}
                                     >
                                         <span className="text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white">{plugin.icon}</span>
                                         <span className="ms-3">{plugin.label}</span>
-                                    </a>
+                                    </Link>
                                 </li>
                             ))}
                         </ul>
