@@ -1,5 +1,4 @@
-
-import { useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { db } from '../firebase/config';
 import { 
   collection, 
@@ -14,7 +13,8 @@ import {
   query,
   where,
   orderBy,
-  limit
+  limit,
+  increment
 } from 'firebase/firestore';
 import { 
   Cliente, 
@@ -67,27 +67,23 @@ import {
     calculateEntregaPlantaUpdates,
     calculateEntregaPlantaReversions
 } from '../plugins/soplado/sopladoUtils';
+import { cleanUndefineds } from '../src/shared/utils/sanitize';
+import { getLocalDateString } from '../utils/dateUtils';
+import { useAuth } from '../context/AuthContext';
 
-const cleanUndefineds = (obj: any): any => {
-    if (obj === null || obj === undefined) return obj;
-    if (Array.isArray(obj)) {
-        return obj.map(item => cleanUndefineds(item)).filter(item => item !== undefined);
+const APP_LOG_VERSION = '2.9.0';
+
+const isLegacyOrUnifiedPluginEnabled = (settings: EmpresaSettings, pluginId: 'soplado' | 'proveedores'): boolean => {
+    if (settings.pluginsConfig?.[pluginId] !== undefined) {
+        return settings.pluginsConfig[pluginId]?.enabled === true;
     }
-    if (typeof obj === 'object') {
-        const newObj: any = {};
-        Object.keys(obj).forEach(key => {
-            if (obj[key] !== undefined && obj[key] !== null) {
-                newObj[key] = cleanUndefineds(obj[key]);
-            }
-        });
-        return newObj;
-    }
-    return obj;
+    const legacyKey = `${pluginId}Config` as keyof EmpresaSettings;
+    const legacyConfig = settings[legacyKey] as { enabled?: boolean } | undefined;
+    return legacyConfig?.enabled === true;
 };
 
-import { getLocalDateString } from '../utils/dateUtils';
-
-export const useDataStore = () => {
+const useDataStoreInternal = () => {
+    const { user } = useAuth();
     const [remitos, setRemitos] = useState<Remito[]>([]);
     const [clientes, setClientes] = useState<Cliente[]>([]);
     const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -122,77 +118,169 @@ export const useDataStore = () => {
             await addDoc(collection(db, 'system_logs'), {
                 ...logData,
                 timestamp: Date.now(),
-                version: '2.7.6'
+                version: APP_LOG_VERSION
             });
         } catch (e) {
             console.error("Error crítico al guardar log:", e);
         }
     }, []);
 
+    // 1. Settings listener (all authenticated users)
     useEffect(() => {
-        if (!db) return;
+        if (!db || !user) return;
+        const unsub = onSnapshot(doc(db, 'settings', 'empresa'), (s) => {
+            if (s.exists()) {
+                setEmpresaSettings(s.data() as EmpresaSettings);
+            }
+        });
+        return () => unsub();
+    }, [user]);
 
-        // Query especial para logs: Solo últimos 100 y ordenados
-        const logsQuery = query(collection(db, 'system_logs'), orderBy('timestamp', 'desc'), limit(100));
+    // 2. Core domain listeners (gated by role)
+    useEffect(() => {
+        if (!db || !user) {
+            setRemitos([]);
+            setClientes([]);
+            setUsuarios([]);
+            setProductos([]);
+            setRegistrosPago([]);
+            setGastos([]);
+            setVentasVendedor([]);
+            setFacturas([]);
+            setContratos([]);
+            setServicios([]);
+            setPlanillas([]);
+            setMovimientosStockPlanta([]);
+            setCierresPlanta([]);
+            setCausasRecambio([]);
+            setLogs([]);
+            return;
+        }
 
+        const isAdmin = user.rol === Rol.ADMINISTRADOR;
+        const isRepartidor = user.rol === Rol.REPARTIDOR;
+        const isSoplador = user.rol === Rol.SOPLADOR;
+        const isCliente = user.rol === Rol.CLIENTE;
+
+        const unsub: Array<() => void> = [];
+
+        if (isAdmin || isRepartidor || isSoplador || isCliente) {
+            unsub.push(
+                onSnapshot(collection(db, 'productos'), (s) => setProductos(s.docs.map(d => ({ id: d.id, ...d.data() } as Producto))))
+            );
+        }
+
+        if (isAdmin || isRepartidor || isCliente) {
+            unsub.push(
+                onSnapshot(collection(db, 'remitos'), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
+                onSnapshot(collection(db, 'clientes'), (s) => setClientes(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, sucursales: data.sucursales || [], telefonos: data.telefonos || [], emails: data.emails || [], preciosEspeciales: data.preciosEspeciales || [] } as Cliente; }))),
+                onSnapshot(collection(db, 'registrosPago'), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
+                onSnapshot(collection(db, 'facturas'), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })))
+            );
+        }
+
+        if (isAdmin || isRepartidor) {
+            unsub.push(
+                onSnapshot(collection(db, 'usuarios'), (s) => setUsuarios(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, comisiones: data.comisiones || [], preciosEspeciales: data.preciosEspeciales || [] } as Usuario; }))),
+                onSnapshot(collection(db, 'ventasVendedor'), (s) => setVentasVendedor(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], pagoIds: data.pagoIds || [] } as VentaVendedor; }))),
+                onSnapshot(collection(db, 'planillas'), (s) => setPlanillas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, cargaInicial: data.cargaInicial || [], recargas: data.recargas || [], devolucion: data.devolucion || [] } as PlanillaDiaria; }))),
+                onSnapshot(collection(db, 'causasRecambio'), (s) => setCausasRecambio(s.docs.map(d => ({ id: d.id, ...d.data() } as CausaRecambio))))
+            );
+        }
+
+        if (isAdmin) {
+            const logsQuery = query(collection(db, 'system_logs'), orderBy('timestamp', 'desc'), limit(100));
+            unsub.push(
+                onSnapshot(collection(db, 'gastos'), (s) => setGastos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, pagos: data.pagos || [] } as Gasto; }))),
+                onSnapshot(collection(db, 'contratos'), (s) => setContratos(s.docs.map(d => ({ id: d.id, ...d.data() } as Contrato)))),
+                onSnapshot(collection(db, 'servicios'), (s) => setServicios(s.docs.map(d => ({ id: d.id, ...d.data() } as Servicio)))),
+                onSnapshot(collection(db, 'movimientosStockPlanta'), (s) => setMovimientosStockPlanta(s.docs.map(d => ({ id: d.id, ...d.data() } as MovimientoStockPlanta)))),
+                onSnapshot(collection(db, 'cierres_planta'), (s) => setCierresPlanta(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, saldos: data.saldos || [] } as CierrePlanta; }))),
+                onSnapshot(logsQuery, (s) => setLogs(s.docs.map(d => ({ id: d.id, ...d.data() } as LogEntry))))
+            );
+        }
+
+        return () => {
+            unsub.forEach(fn => fn());
+        };
+    }, [user]);
+
+    // 3. Soplado plugin listeners (only when enabled & authorized)
+    const sopladoEnabled = isLegacyOrUnifiedPluginEnabled(empresaSettings, 'soplado');
+    useEffect(() => {
+        if (!db || !user || !sopladoEnabled || (user.rol !== Rol.ADMINISTRADOR && user.rol !== Rol.SOPLADOR)) {
+            setPreformas([]);
+            setMoldes([]);
+            setProduccionSoplado([]);
+            setEntregasSoplado([]);
+            setInsumosSoplado([]);
+            return;
+        }
         const unsub = [
-            onSnapshot(collection(db, 'remitos'), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
-            onSnapshot(collection(db, 'clientes'), (s) => setClientes(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, sucursales: data.sucursales || [], telefonos: data.telefonos || [], emails: data.emails || [], preciosEspeciales: data.preciosEspeciales || [] } as Cliente; }))),
-            onSnapshot(collection(db, 'usuarios'), (s) => setUsuarios(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, comisiones: data.comisiones || [], preciosEspeciales: data.preciosEspeciales || [] } as Usuario; }))),
-            onSnapshot(collection(db, 'productos'), (s) => setProductos(s.docs.map(d => ({ id: d.id, ...d.data() } as Producto)))),
-            onSnapshot(collection(db, 'registrosPago'), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
-            onSnapshot(collection(db, 'gastos'), (s) => setGastos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, pagos: data.pagos || [] } as Gasto; }))),
-            onSnapshot(collection(db, 'ventasVendedor'), (s) => setVentasVendedor(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], pagoIds: data.pagoIds || [] } as VentaVendedor; }))),
-            onSnapshot(collection(db, 'facturas'), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; }))),
-            onSnapshot(collection(db, 'contratos'), (s) => setContratos(s.docs.map(d => ({ id: d.id, ...d.data() } as Contrato)))),
-            onSnapshot(collection(db, 'servicios'), (s) => setServicios(s.docs.map(d => ({ id: d.id, ...d.data() } as Servicio)))),
-            onSnapshot(collection(db, 'planillas'), (s) => setPlanillas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, cargaInicial: data.cargaInicial || [], recargas: data.recargas || [], devolucion: data.devolucion || [] } as PlanillaDiaria; }))),
-            onSnapshot(collection(db, 'movimientosStockPlanta'), (s) => setMovimientosStockPlanta(s.docs.map(d => ({ id: d.id, ...d.data() } as MovimientoStockPlanta)))),
-            onSnapshot(collection(db, 'cierres_planta'), (s) => setCierresPlanta(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, saldos: data.saldos || [] } as CierrePlanta; }))),
-            onSnapshot(collection(db, 'causasRecambio'), (s) => setCausasRecambio(s.docs.map(d => ({ id: d.id, ...d.data() } as CausaRecambio)))),
-            onSnapshot(logsQuery, (s) => setLogs(s.docs.map(d => ({ id: d.id, ...d.data() } as LogEntry)))),
             onSnapshot(collection(db, 'preformas'), (s) => setPreformas(s.docs.map(d => ({ id: d.id, ...d.data() } as Preforma)))),
             onSnapshot(collection(db, 'moldes'), (s) => setMoldes(s.docs.map(d => ({ id: d.id, ...d.data() } as Molde)))),
             onSnapshot(collection(db, 'produccion_soplado'), (s) => setProduccionSoplado(s.docs.map(d => ({ id: d.id, ...d.data() } as ProduccionSoplado)))),
             onSnapshot(collection(db, 'entregas_soplado'), (s) => setEntregasSoplado(s.docs.map(d => ({ id: d.id, ...d.data() } as EntregaSoplado)))),
             onSnapshot(collection(db, 'insumos_soplado'), (s) => setInsumosSoplado(s.docs.map(d => ({ id: d.id, ...d.data() } as InsumoSoplado)))),
+        ];
+        return () => unsub.forEach(fn => fn());
+    }, [user, sopladoEnabled]);
+
+    // 4. Proveedores plugin listeners (only when enabled & admin)
+    const proveedoresEnabled = isLegacyOrUnifiedPluginEnabled(empresaSettings, 'proveedores');
+    useEffect(() => {
+        if (!db || !user || !proveedoresEnabled || user.rol !== Rol.ADMINISTRADOR) {
+            setProveedores([]);
+            setFacturasProveedor([]);
+            setPagosProveedor([]);
+            return;
+        }
+        const unsub = [
             onSnapshot(collection(db, 'proveedores'), (s) => setProveedores(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, telefonos: data.telefonos || [], emails: data.emails || [] } as unknown as Proveedor; }))),
             onSnapshot(collection(db, 'facturas_proveedor'), (s) => setFacturasProveedor(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, items: data.items || [], alicuotasIva: data.alicuotasIva || [], otrosImpuestos: data.otrosImpuestos || [] } as FacturaProveedor; }))),
             onSnapshot(collection(db, 'pagos_proveedor'), (s) => setPagosProveedor(s.docs.map(d => ({ id: d.id, ...d.data() } as PagoProveedor)))),
-            onSnapshot(doc(db, 'settings', 'empresa'), (s) => {
-                if (s.exists()) {
-                    setEmpresaSettings(s.data() as EmpresaSettings);
-                }
-            }),
         ];
-        return () => {
-            unsub.forEach(fn => fn());
-            setRemitos([]); setClientes([]); setUsuarios([]); setProductos([]); setRegistrosPago([]);
-        };
-    }, []);
+        return () => unsub.forEach(fn => fn());
+    }, [user, proveedoresEnabled]);
 
     const addRemito = useCallback(async (r: any) => {
         const { pagos, ...remitoData } = r;
-        const docRef = await addDoc(collection(db, 'remitos'), cleanUndefineds(remitoData));
+        const batch = writeBatch(db);
+        const remitoRef = doc(collection(db, 'remitos'));
+        const pagoIds: string[] = [];
+
         if (pagos && pagos.length > 0) {
-            const pagoIds: string[] = [];
             for (const p of pagos) {
-                const pDoc = await addDoc(collection(db, 'registrosPago'), {
+                const pagoRef = doc(collection(db, 'registrosPago'));
+                batch.set(pagoRef, cleanUndefineds({
                     fecha: remitoData.fecha,
                     monto: p.monto,
                     metodo: p.metodo,
-                    origen: { tipo: 'remito', id: docRef.id },
+                    origen: { tipo: 'remito', id: remitoRef.id },
                     clienteId: remitoData.clienteId,
                     vendedorId: remitoData.vendedorId
-                });
-                pagoIds.push(pDoc.id);
+                }));
+                pagoIds.push(pagoRef.id);
             }
-            await updateDoc(doc(db, 'remitos', docRef.id), { pagoIds });
         }
+
+        batch.set(remitoRef, cleanUndefineds(pagoIds.length > 0 ? { ...remitoData, pagoIds } : remitoData));
+        await batch.commit();
     }, []);
 
     const deleteRemito = useCallback(async (id: string) => {
-        await deleteDoc(doc(db, 'remitos', id));
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'remitos', id));
+
+        const q = query(
+            collection(db, 'registrosPago'),
+            where('origen.tipo', '==', 'remito'),
+            where('origen.id', '==', id)
+        );
+        const snapshot = await getDocs(q);
+        snapshot.docs.forEach(d => batch.delete(d.ref));
+
+        await batch.commit();
     }, []);
 
     const addPagoManual = useCallback(async (p: any) => {
@@ -355,22 +443,27 @@ export const useDataStore = () => {
 
     const addVentaVendedor = useCallback(async (v: any) => {
         const { pagos, ...data } = v;
-        const docRef = await addDoc(collection(db, 'ventasVendedor'), cleanUndefineds(data));
-        if (pagos) {
-            const pagoIds = [];
+        const batch = writeBatch(db);
+        const ventaRef = doc(collection(db, 'ventasVendedor'));
+        const pagoIds: string[] = [];
+
+        if (pagos && pagos.length > 0) {
             for (const p of pagos) {
-                const pDoc = await addDoc(collection(db, 'registrosPago'), {
+                const pagoRef = doc(collection(db, 'registrosPago'));
+                batch.set(pagoRef, cleanUndefineds({
                     fecha: data.fecha,
                     monto: p.monto,
                     metodo: p.metodo,
-                    origen: { tipo: 'venta_vendedor', id: docRef.id },
+                    origen: { tipo: 'venta_vendedor', id: ventaRef.id },
                     vendedorId: data.vendedorId,
                     clienteId: data.clienteId || null
-                });
-                pagoIds.push(pDoc.id);
+                }));
+                pagoIds.push(pagoRef.id);
             }
-            await updateDoc(doc(db, 'ventasVendedor', docRef.id), { pagoIds });
         }
+
+        batch.set(ventaRef, cleanUndefineds(pagos ? { ...data, pagoIds } : data));
+        await batch.commit();
     }, []);
 
 
@@ -402,13 +495,12 @@ export const useDataStore = () => {
 
     // NUEVO: Función para eliminar ventas de vendedores (corrección de stock)
     const deleteVentaVendedor = useCallback(async (id: string) => {
-        // Eliminar la venta
-        await deleteDoc(doc(db, 'ventasVendedor', id));
-        // Eliminar los pagos asociados en registrosPago
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'ventasVendedor', id));
         const q = query(collection(db, 'registrosPago'), where('origen.tipo', '==', 'venta_vendedor'), where('origen.id', '==', id));
         const snapshot = await getDocs(q);
-        const deletePromises = snapshot.docs.map(d => deleteDoc(d.ref));
-        await Promise.all(deletePromises);
+        snapshot.docs.forEach(d => batch.delete(d.ref));
+        await batch.commit();
     }, []);
 
     const addUsuario = useCallback(async (u: any) => {
@@ -421,11 +513,16 @@ export const useDataStore = () => {
     }, []);
 
     const addFactura = useCallback(async (f: any) => {
-        const docRef = await addDoc(collection(db, 'facturas'), { 
-            ...cleanUndefineds(f), 
+        const batch = writeBatch(db);
+        const facturaRef = doc(collection(db, 'facturas'));
+        batch.set(facturaRef, {
+            ...cleanUndefineds(f),
             estado: EstadoFactura.PENDIENTE
         });
-        for (const rid of f.remitosIds) { await updateDoc(doc(db, 'remitos', rid), { facturaId: docRef.id }); }
+        for (const rid of (f.remitosIds || [])) {
+            batch.update(doc(db, 'remitos', rid), { facturaId: facturaRef.id });
+        }
+        await batch.commit();
     }, []);
 
     const addPagoToFactura = useCallback(async (facturaId: string, fecha: string, pagos: PagoDetalle[]) => {
@@ -548,15 +645,18 @@ export const useDataStore = () => {
     }, []);
 
     const addPlanilla = useCallback(async (p: any) => {
-        const docRef = await addDoc(collection(db, 'planillas'), cleanUndefineds(p));
-        
-        // Al abrir planilla, descontar carga inicial del stock de planta
         const batch = writeBatch(db);
-        p.cargaInicial.forEach((item: any) => {
-            const prod = productos.find(pr => pr.id === item.productoId);
-            if (prod) {
-                const newStock = (prod.stockPlanta || 0) - item.cantidad;
-                batch.update(doc(db, 'productos', prod.id), { stockPlanta: newStock });
+        const planillaRef = doc(collection(db, 'planillas'));
+        batch.set(planillaRef, cleanUndefineds(p));
+
+        const deltas = new Map<string, number>();
+        (p.cargaInicial || []).forEach((item: any) => {
+            if (!item.productoId) return;
+            deltas.set(item.productoId, (deltas.get(item.productoId) || 0) - (Number(item.cantidad) || 0));
+        });
+        deltas.forEach((delta, productoId) => {
+            if (delta !== 0) {
+                batch.update(doc(db, 'productos', productoId), { stockPlanta: increment(delta) });
             }
         });
         await batch.commit();
@@ -567,32 +667,27 @@ export const useDataStore = () => {
             details: `Carga inicial: ${JSON.stringify(p.cargaInicial)}`,
             route: 'planillas'
         });
-    }, [productos, usuarios, addLog]);
+    }, [usuarios, addLog]);
 
     const updatePlanilla = useCallback(async (p: any) => {
         const { id, ...data } = p;
         const oldPlanilla = planillas.find(pl => pl.id === id);
         if (!oldPlanilla) return;
-        
-        await updateDoc(doc(db, 'planillas', id), cleanUndefineds(data));
 
         const batch = writeBatch(db);
-        let hasChanges = false;
+        batch.update(doc(db, 'planillas', id), cleanUndefineds(data));
+
+        const stockDeltas = new Map<string, { llenos: number; vacios: number }>();
+        const addDelta = (productoId: string, llenos: number, vacios: number) => {
+            if (!productoId) return;
+            const prev = stockDeltas.get(productoId) || { llenos: 0, vacios: 0 };
+            stockDeltas.set(productoId, { llenos: prev.llenos + llenos, vacios: prev.vacios + vacios });
+        };
 
         // 1. Lógica de CIERRE
         if (data.estado === EstadoPlanilla.CERRADA && oldPlanilla.estado === EstadoPlanilla.ABIERTA) {
-            // Al cerrar planilla, sumar lo que vuelve al stock de planta (Llenos y Vacíos)
             data.devolucion?.forEach((item: any) => {
-                const prod = productos.find(pr => pr.id === item.productoId);
-                if (prod) {
-                    const newStockLlenos = (prod.stockPlanta || 0) + (item.cantidadLlenos || 0);
-                    const newStockVacios = (prod.stockEnvases || 0) + (item.cantidadVacios || 0);
-                    batch.update(doc(db, 'productos', prod.id), { 
-                        stockPlanta: newStockLlenos,
-                        stockEnvases: newStockVacios
-                    });
-                    hasChanges = true;
-                }
+                addDelta(item.productoId, Number(item.cantidadLlenos) || 0, Number(item.cantidadVacios) || 0);
             });
             addLog({
                 level: LogLevel.INFO,
@@ -600,22 +695,12 @@ export const useDataStore = () => {
                 details: `Devolución: ${JSON.stringify(data.devolucion)}`,
                 route: 'planillas'
             });
-        } 
+        }
 
         // 1.5 Lógica de REAPERTURA
         if (data.estado === EstadoPlanilla.ABIERTA && oldPlanilla.estado === EstadoPlanilla.CERRADA) {
-            // Al reabrir, restar lo que se había sumado al stock de planta (revertir cierre)
             oldPlanilla.devolucion?.forEach((item: any) => {
-                const prod = productos.find(pr => pr.id === item.productoId);
-                if (prod) {
-                    const newStockLlenos = (prod.stockPlanta || 0) - (item.cantidadLlenos || 0);
-                    const newStockVacios = (prod.stockEnvases || 0) - (item.cantidadVacios || 0);
-                    batch.update(doc(db, 'productos', prod.id), { 
-                        stockPlanta: newStockLlenos,
-                        stockEnvases: newStockVacios
-                    });
-                    hasChanges = true;
-                }
+                addDelta(item.productoId, -(Number(item.cantidadLlenos) || 0), -(Number(item.cantidadVacios) || 0));
             });
             addLog({
                 level: LogLevel.WARNING,
@@ -624,113 +709,68 @@ export const useDataStore = () => {
                 route: 'planillas'
             });
         }
-        
-        // 2. Lógica de RECARGAS (Detección de nuevas recargas)
-        const oldRecargasCount = oldPlanilla.recargas?.length || 0;
-        const newRecargasCount = data.recargas?.length || 0;
 
-        if (newRecargasCount > oldRecargasCount) {
-            // Se agregaron recargas
-            const addedRecargas = data.recargas.slice(oldRecargasCount);
-            addedRecargas.forEach((rec: any) => {
-                // Descontar productos llenos que salen de planta
-                rec.items.forEach((item: any) => {
-                    const prod = productos.find(pr => pr.id === item.productoId);
-                    if (prod) {
-                        const newStock = (prod.stockPlanta || 0) - item.cantidad;
-                        batch.update(doc(db, 'productos', prod.id), { stockPlanta: newStock });
-                        hasChanges = true;
-                    }
-                });
+        // 2. Lógica de RECARGAS: calcular delta neto (revertir viejas + aplicar nuevas)
+        // Esto maneja correctamente altas, bajas y ediciones de cualquier recarga intermedia.
+        (oldPlanilla.recargas || []).forEach((rec: any) => {
+            rec.items?.forEach((item: any) => addDelta(item.productoId, Number(item.cantidad) || 0, 0));
+            rec.vaciosDescargados?.forEach((item: any) => addDelta(item.productoId, 0, -(Number(item.cantidad) || 0)));
+        });
+        (data.recargas || []).forEach((rec: any) => {
+            rec.items?.forEach((item: any) => addDelta(item.productoId, -(Number(item.cantidad) || 0), 0));
+            rec.vaciosDescargados?.forEach((item: any) => addDelta(item.productoId, 0, Number(item.cantidad) || 0));
+        });
 
-                // Sumar envases vacíos que entran a planta desde el camión
-                rec.vaciosDescargados?.forEach((item: any) => {
-                    const prod = productos.find(pr => pr.id === item.productoId);
-                    if (prod) {
-                        const newStock = (prod.stockEnvases || 0) + item.cantidad;
-                        batch.update(doc(db, 'productos', prod.id), { stockEnvases: newStock });
-                        hasChanges = true;
-                    }
-                });
-            });
-        } else if (newRecargasCount < oldRecargasCount) {
-            // Se eliminaron recargas (Revertir stock)
-            const removedRecargas = oldPlanilla.recargas!.slice(newRecargasCount);
-            removedRecargas.forEach((rec: any) => {
-                // Revertir: Sumar productos llenos que NO salieron
-                rec.items.forEach((item: any) => {
-                    const prod = productos.find(pr => pr.id === item.productoId);
-                    if (prod) {
-                        const newStock = (prod.stockPlanta || 0) + item.cantidad;
-                        batch.update(doc(db, 'productos', prod.id), { stockPlanta: newStock });
-                        hasChanges = true;
-                    }
-                });
+        stockDeltas.forEach((delta, productoId) => {
+            const updatePayload: Record<string, any> = {};
+            if (delta.llenos !== 0) updatePayload.stockPlanta = increment(delta.llenos);
+            if (delta.vacios !== 0) updatePayload.stockEnvases = increment(delta.vacios);
+            if (Object.keys(updatePayload).length > 0) {
+                batch.update(doc(db, 'productos', productoId), updatePayload);
+            }
+        });
 
-                // Revertir: Restar envases vacíos que NO entraron
-                rec.vaciosDescargados?.forEach((item: any) => {
-                    const prod = productos.find(pr => pr.id === item.productoId);
-                    if (prod) {
-                        const newStock = (prod.stockEnvases || 0) - item.cantidad;
-                        batch.update(doc(db, 'productos', prod.id), { stockEnvases: newStock });
-                        hasChanges = true;
-                    }
-                });
-            });
-        }
-
-        if (hasChanges) {
-            await batch.commit();
-        }
-    }, [planillas, productos, usuarios, addLog]);
+        await batch.commit();
+    }, [planillas, usuarios, addLog]);
 
     const deletePlanilla = useCallback(async (id: string) => {
         const planilla = planillas.find(p => p.id === id);
         if (!planilla) return;
 
         const batch = writeBatch(db);
-        
-        // REVERTIR CARGA INICIAL (Sumar a planta)
+        const stockDeltas = new Map<string, { llenos: number; vacios: number }>();
+        const addDelta = (productoId: string, llenos: number, vacios: number) => {
+            if (!productoId) return;
+            const prev = stockDeltas.get(productoId) || { llenos: 0, vacios: 0 };
+            stockDeltas.set(productoId, { llenos: prev.llenos + llenos, vacios: prev.vacios + vacios });
+        };
+
+        // REVERTIR CARGA INICIAL
         planilla.cargaInicial.forEach(item => {
-            const prod = productos.find(p => p.id === item.productoId);
-            if (prod) {
-                const newStock = (prod.stockPlanta || 0) + item.cantidad;
-                batch.update(doc(db, 'productos', prod.id), { stockPlanta: newStock });
-            }
+            addDelta(item.productoId, Number(item.cantidad) || 0, 0);
         });
 
         // REVERTIR RECARGAS
         planilla.recargas?.forEach(rec => {
-            rec.items.forEach(item => {
-                const prod = productos.find(p => p.id === item.productoId);
-                if (prod) {
-                    const newStock = (prod.stockPlanta || 0) + item.cantidad;
-                    batch.update(doc(db, 'productos', prod.id), { stockPlanta: newStock });
-                }
-            });
-            rec.vaciosDescargados?.forEach(item => {
-                const prod = productos.find(p => p.id === item.productoId);
-                if (prod) {
-                    const newStock = (prod.stockEnvases || 0) - item.cantidad;
-                    batch.update(doc(db, 'productos', prod.id), { stockEnvases: newStock });
-                }
-            });
+            rec.items.forEach(item => addDelta(item.productoId, Number(item.cantidad) || 0, 0));
+            rec.vaciosDescargados?.forEach(item => addDelta(item.productoId, 0, -(Number(item.cantidad) || 0)));
         });
 
         // REVERTIR DEVOLUCION SI ESTABA CERRADA
         if (planilla.estado === EstadoPlanilla.CERRADA) {
             planilla.devolucion?.forEach(item => {
-                const prod = productos.find(p => p.id === item.productoId);
-                if (prod) {
-                    const newStockLlenos = (prod.stockPlanta || 0) - (item.cantidadLlenos || 0);
-                    const newStockVacios = (prod.stockEnvases || 0) - (item.cantidadVacios || 0);
-                    batch.update(doc(db, 'productos', prod.id), { 
-                        stockPlanta: newStockLlenos,
-                        stockEnvases: newStockVacios
-                    });
-                }
+                addDelta(item.productoId, -(Number(item.cantidadLlenos) || 0), -(Number(item.cantidadVacios) || 0));
             });
         }
+
+        stockDeltas.forEach((delta, productoId) => {
+            const updatePayload: Record<string, any> = {};
+            if (delta.llenos !== 0) updatePayload.stockPlanta = increment(delta.llenos);
+            if (delta.vacios !== 0) updatePayload.stockEnvases = increment(delta.vacios);
+            if (Object.keys(updatePayload).length > 0) {
+                batch.update(doc(db, 'productos', productoId), updatePayload);
+            }
+        });
 
         batch.delete(doc(db, 'planillas', id));
         await batch.commit();
@@ -741,28 +781,26 @@ export const useDataStore = () => {
             details: `Se revirtieron todos los movimientos de stock asociados.`,
             route: 'planillas'
         });
-    }, [planillas, productos, usuarios, addLog]);
+    }, [planillas, usuarios, addLog]);
 
     const addMovimientoStockPlanta = useCallback(async (mov: Omit<MovimientoStockPlanta, 'id'>) => {
-        const docRef = await addDoc(collection(db, 'movimientosStockPlanta'), cleanUndefineds(mov));
-        
-        // Actualizar stock del producto (si no es un cierre físico, ya que el cierre no suma/resta, sino que establece el nuevo punto de partida)
-        if (mov.tipo !== 'cierre_fisico') {
-            const prod = productos.find(p => p.id === mov.productoId);
-            if (prod) {
-                const field = mov.esEnvase ? 'stockEnvases' : 'stockPlanta';
-                const currentStock = (prod[field] as number) || 0;
-                let newStock = currentStock;
-                
-                if (mov.tipo === 'entrada') newStock += mov.cantidad;
-                else if (mov.tipo === 'salida') newStock -= mov.cantidad;
-                else if (mov.tipo === 'ajuste') newStock = mov.cantidad;
+        const batch = writeBatch(db);
+        const movRef = doc(collection(db, 'movimientosStockPlanta'));
+        batch.set(movRef, cleanUndefineds(mov));
 
-                await updateDoc(doc(db, 'productos', prod.id), { [field]: newStock });
+        if (mov.tipo !== 'cierre_fisico' && mov.productoId) {
+            const field = mov.esEnvase ? 'stockEnvases' : 'stockPlanta';
+            if (mov.tipo === 'entrada') {
+                batch.update(doc(db, 'productos', mov.productoId), { [field]: increment(Number(mov.cantidad) || 0) });
+            } else if (mov.tipo === 'salida') {
+                batch.update(doc(db, 'productos', mov.productoId), { [field]: increment(-(Number(mov.cantidad) || 0)) });
+            } else if (mov.tipo === 'ajuste') {
+                batch.update(doc(db, 'productos', mov.productoId), { [field]: mov.cantidad });
             }
         }
-        return docRef.id;
-    }, [productos]);
+        await batch.commit();
+        return movRef.id;
+    }, []);
 
     const addCierrePlanta = useCallback(async (cierre: Omit<CierrePlanta, 'id'>) => {
         const docRef = await addDoc(collection(db, 'cierres_planta'), cleanUndefineds(cierre));
@@ -913,7 +951,8 @@ export const useDataStore = () => {
             }
         }
 
-        batch.update(doc(db, 'produccion_soplado', prod.id), cleanUndefineds(prod));
+        const { id: _id, ...prodData } = prod;
+        batch.update(doc(db, 'produccion_soplado', prod.id), cleanUndefineds(prodData) as Record<string, any>);
         await batch.commit();
     }, [produccionSoplado, moldes, preformas]);
 
@@ -1022,7 +1061,8 @@ export const useDataStore = () => {
            if (prodEnvasesStocks.get(p.id) !== Number(p.stockEnvases)) batch.update(doc(db, 'productos', p.id), { stockEnvases: prodEnvasesStocks.get(p.id) });
         });
 
-        batch.update(doc(db, 'entregas_soplado', entrega.id), cleanUndefineds(entrega));
+        const { id: _id, ...entregaData } = entrega;
+        batch.update(doc(db, 'entregas_soplado', entrega.id), cleanUndefineds(entregaData) as Record<string, any>);
         await batch.commit();
     }, [entregasSoplado, insumosSoplado, moldes, productos]);
 
@@ -1097,3 +1137,21 @@ export const useDataStore = () => {
         addLog
     };
 };
+
+type DataStoreValue = ReturnType<typeof useDataStoreInternal>;
+
+const DataStoreContext = createContext<DataStoreValue | undefined>(undefined);
+
+export const DataStoreProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+    const store = useDataStoreInternal();
+    return React.createElement(DataStoreContext.Provider, { value: store }, children);
+};
+
+export const useDataStore = (): DataStoreValue => {
+    const context = useContext(DataStoreContext);
+    if (!context) {
+        throw new Error('useDataStore must be used within a DataStoreProvider');
+    }
+    return context;
+};
+

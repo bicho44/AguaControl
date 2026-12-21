@@ -21,7 +21,7 @@ import SetupView from './views/SetupView';
 import MyProfileView from './views/MyProfileView';
 import MyCustomerAccountView from './views/MyCustomerAccountView';
 import plugins, { isPluginEnabled } from './plugins';
-import { useDataStore } from './hooks/useDataStore';
+import { DataStoreProvider, useDataStore } from './hooks/useDataStore';
 import { View, Rol, LogLevel } from './types';
 import PluginErrorBoundary from './components/PluginErrorBoundary';
 import { NotificationProvider, useNotification } from './context/NotificationContext';
@@ -54,11 +54,12 @@ function AppContent() {
   const [currentView, setCurrentView] = useState<View>('dashboard');
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const dataStore = useDataStore();
+  const { addLog } = dataStore;
   
   // --- Global Error Capture ---
   useEffect(() => {
     const handleGlobalError = (event: ErrorEvent) => {
-      dataStore.addLog({
+      addLog({
         level: LogLevel.ERROR,
         message: event.message,
         details: event.error?.stack || 'No stack trace',
@@ -69,7 +70,7 @@ function AppContent() {
     };
 
     const handlePromiseRejection = (event: PromiseRejectionEvent) => {
-      dataStore.addLog({
+      addLog({
         level: LogLevel.ERROR,
         message: 'Unhandled Promise Rejection',
         details: JSON.stringify(event.reason),
@@ -86,7 +87,7 @@ function AppContent() {
       window.removeEventListener('error', handleGlobalError);
       window.removeEventListener('unhandledrejection', handlePromiseRejection);
     };
-  }, [user, currentView, dataStore]);
+  }, [user?.email, user?.id, currentView, addLog]);
   // ----------------------------
 
   useEffect(() => {
@@ -466,10 +467,12 @@ function App() {
 
   return (
     <AuthProvider>
+      <DataStoreProvider>
         <NotificationProvider>
             <AppContent />
             <NotificationContainer />
         </NotificationProvider>
+      </DataStoreProvider>
     </AuthProvider>
   );
 }

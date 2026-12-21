@@ -1,5 +1,11 @@
 import { initializeApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, Firestore } from 'firebase/firestore';
+import {
+    getFirestore,
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager,
+    Firestore
+} from 'firebase/firestore';
 import { getAuth, Auth } from 'firebase/auth';
 
 let app: FirebaseApp | undefined;
@@ -12,7 +18,16 @@ export const initFirebase = (config: any) => {
         if (app) return true;
 
         app = initializeApp(config);
-        db = getFirestore(app);
+        try {
+            db = initializeFirestore(app, {
+                localCache: persistentLocalCache({
+                    tabManager: persistentMultipleTabManager()
+                })
+            });
+        } catch (cacheError) {
+            console.warn("Persistencia offline no disponible, usando Firestore estándar.", cacheError);
+            db = getFirestore(app);
+        }
         auth = getAuth(app);
         
         console.log("Firebase inicializado correctamente.");
