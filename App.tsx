@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy, useCallback } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, LogOut } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import LoginView from './views/LoginView';
 import SetupView from './views/SetupView';
@@ -13,6 +14,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { app as firebaseApp } from './firebase/config';
 import { getPathFromView, getViewFromPath } from './src/core/router/routes';
 import { BottomNav } from './src/shared/ui/BottomNav';
+import styles from './App.module.css';
 
 const DashboardView = lazy(() => import('./views/DashboardView'));
 const RemitosView = lazy(() => import('./views/RemitosView'));
@@ -35,10 +37,29 @@ const MyCustomerAccountView = lazy(() => import('./views/MyCustomerAccountView')
 // --- Configuración de la Versión ---
 const APP_VERSION = '2.9.0 (Integración Soplado)';
 
+const VIEW_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
+  caja: 'Caja',
+  remitos: 'Remitos',
+  clientes: 'Clientes',
+  cuentacorriente: 'Cuenta Corriente',
+  facturas: 'Facturas',
+  contratos: 'Contratos',
+  planillas: 'Stock y Cargas',
+  stock_planta: 'Stock de Planta',
+  rutas: 'Hoja de Ruta',
+  productos: 'Productos',
+  servicios: 'Servicios',
+  usuarios: 'Usuarios',
+  importar: 'Importar / Exportar',
+  settings: 'Configuración',
+  logs: 'Logs del Sistema',
+  my_profile: 'Mi Perfil',
+  my_account: 'Mi Cuenta',
+};
+
 const ViewLoadingFallback: React.FC = () => (
-  <div className="flex items-center justify-center py-16">
-    <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vista...</div>
-  </div>
+  <div className={styles.loading}>Cargando vista...</div>
 );
 
 const NotificationContainer: React.FC = () => {
@@ -112,7 +133,7 @@ function AppContent() {
   }, [user, location.pathname, navigate]);
 
   if (authLoading) {
-      return <div className="flex h-screen items-center justify-center dark:bg-gray-900"><div className="text-primary-600 dark:text-white">Cargando...</div></div>;
+      return <div className={styles.fullScreenLoading}>Cargando...</div>;
   }
 
   if (!user) {
@@ -422,24 +443,28 @@ function AppContent() {
     }
   };
 
+  const activePlugin = currentView.startsWith('plugin_')
+    ? plugins.find(p => p.id === currentView.replace('plugin_', ''))
+    : undefined;
+  const pageTitle = activePlugin ? activePlugin.name : (VIEW_LABELS[currentView] || 'Dashboard');
+
   return (
-    <div className="flex bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-screen w-full overflow-hidden">
+    <div className={styles.shell}>
       <a href="#main-content" className="skip-link">
         Saltar al contenido principal
       </a>
 
-      {/* Backdrop para cerrar el menú en móviles */}
       {isSidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm transition-opacity"
+        <div
+          className={styles.backdrop}
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      <Sidebar 
-        currentView={currentView} 
-        setCurrentView={setCurrentView} 
+      <Sidebar
+        currentView={currentView}
+        setCurrentView={setCurrentView}
         isSidebarOpen={isSidebarOpen}
         onClose={() => setSidebarOpen(false)}
         currentUser={user}
@@ -447,28 +472,32 @@ function AppContent() {
         appVersion={APP_VERSION}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
-        <header className="p-4 sm:p-6 lg:p-8 pb-0 flex justify-between items-center">
-            <button 
-                type="button"
-                onClick={() => setSidebarOpen(!isSidebarOpen)} 
-                aria-label={isSidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
-                aria-expanded={isSidebarOpen}
-                className="md:hidden p-2 bg-white dark:bg-gray-800 shadow-sm rounded-md border dark:border-gray-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
+      <div className={styles.workspace}>
+        <header className={styles.topbar}>
+          <div className={styles.topbarLeft}>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(!isSidebarOpen)}
+              aria-label={isSidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={isSidebarOpen}
+              className={styles.menuButton}
             >
-                <svg className="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7" />
-                </svg>
+              <Menu size={18} aria-hidden="true" />
             </button>
-            <button 
-                type="button"
-                onClick={logout} 
-                className="ml-auto px-4 py-2 min-h-[44px] bg-red-600 text-white rounded-md text-sm hover:bg-red-700"
-            >
-                Cerrar Sesión
-            </button>
+            <h1 className={styles.topbarTitle}>{pageTitle}</h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={logout}
+            className={styles.logoutButton}
+          >
+            <LogOut size={14} aria-hidden="true" />
+            <span>Salir</span>
+          </button>
         </header>
-        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 mobile-safe-main">
+
+        <main id="main-content" className={`${styles.main} mobile-safe-main`}>
           <Suspense fallback={<ViewLoadingFallback />}>
             {renderView()}
           </Suspense>
