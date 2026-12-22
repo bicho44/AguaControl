@@ -116,13 +116,6 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
-  /* Normalize legacy oversized Tailwind border radii app-wide during migration */
-  .rounded-xl,
-  .rounded-2xl,
-  .rounded-3xl {
-    border-radius: var(--radius-lg) !important;
-  }
-
   table,
   .tabular-nums {
     font-variant-numeric: tabular-nums;

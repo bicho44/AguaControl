@@ -1,126 +1,100 @@
-import React, { useState, useMemo } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import React, { useState } from 'react';
+import { Lock, Wallet } from 'lucide-react';
 import { useDataStore } from '../../hooks/useDataStore';
-import { useNotification } from '../../context/NotificationContext';
-import Card from '../../components/Card';
-import AppButton from '../../components/ui/AppButton';
-import AppInput from '../../components/ui/AppInput';
-import AppSelect from '../../components/ui/AppSelect';
-import SearchableSelect from '../../components/SearchableSelect';
-import Modal from '../../components/Modal';
-import { collection, addDoc, updateDoc, doc, deleteDoc } from 'firebase/firestore';
-import { db } from '../../firebase/config';
-import { 
-    Proveedor, 
-    FacturaProveedor, 
-    PagoProveedor, 
-    EstadoFacturaProveedor,
-    MetodoPago
-} from '../../types';
+import { Card } from '../../src/shared/ui';
+import { formatCurrency } from '../../src/shared/utils/format';
+import { EstadoFacturaProveedor } from '../../types';
 import ProveedoresList from './ProveedoresList';
 import FacturasList from './FacturasList';
 import PagosList from './PagosList';
 import { OjoMagicoArea } from './OjoMagicoArea';
 import { isPluginEnabledById } from '../../src/core/plugins/config';
+import dv from '../../src/shared/ui/DataView.module.css';
+import styles from './Proveedores.module.css';
+
+type Tab = 'dashboard' | 'proveedores' | 'facturas' | 'pagos';
 
 export const ProveedoresPlugin: React.FC = () => {
-    const { 
-        proveedores, 
-        facturasProveedor, 
-        pagosProveedor,
-        empresaSettings,
-        addLog
-    } = useDataStore();
-    const { user } = useAuth();
-    const { showNotification } = useNotification();
-
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'proveedores' | 'facturas' | 'pagos'>('dashboard');
+    const { facturasProveedor, empresaSettings } = useDataStore();
+    const [activeTab, setActiveTab] = useState<Tab>('dashboard');
 
     if (!isPluginEnabledById(empresaSettings, 'proveedores')) {
         return (
-            <div className="p-8 text-center bg-white dark:bg-gray-800 rounded-lg shadow mt-8">
-                <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                <h2 className="text-xl font-bold dark:text-white">Módulo Desactivado</h2>
-                <p className="text-gray-500 mt-2">El módulo de Proveedores se encuentra desactivado.</p>
-                <p className="text-gray-500 text-sm mt-1">Actívalo desde Configuración Sistema.</p>
-            </div>
+            <Card className={dv.empty}>
+                <Lock size={40} style={{ margin: '0 auto var(--space-3)', opacity: 0.45 }} />
+                <h2 className={dv.title}>Módulo Desactivado</h2>
+                <p className={dv.subtitle}>El módulo de Proveedores se encuentra desactivado.</p>
+                <p className={dv.subtitle}>Actívalo desde Configuración del Sistema.</p>
+            </Card>
         );
     }
 
     const renderDashboard = () => {
-        // Cálculo de métricas
-        const facturasPendientes = facturasProveedor.filter(f => f.estado === EstadoFacturaProveedor.PENDIENTE || f.estado === EstadoFacturaProveedor.PAGADO_PARCIAL);
+        const facturasPendientes = facturasProveedor.filter(
+            (f) => f.estado === EstadoFacturaProveedor.PENDIENTE || f.estado === EstadoFacturaProveedor.PAGADO_PARCIAL
+        );
         const totalDeuda = facturasPendientes.reduce((sum, f) => sum + (f.saldoPagar || 0), 0);
-        
+
         return (
-            <div className="space-y-6">
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Dashboard Proveedores</h2>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-800 p-4">
-                        <p className="text-sm font-bold text-purple-600 dark:text-purple-400">Total Deuda a Proveedores</p>
-                        <p className="text-3xl font-black text-gray-800 dark:text-white mt-2">${totalDeuda.toFixed(2)}</p>
+            <div className={dv.container}>
+                <div className={dv.grid3}>
+                    <div className={dv.kpiCard}>
+                        <p className={dv.kpiLabel}>Total Deuda a Proveedores</p>
+                        <p className={`${dv.kpiValue} ${totalDeuda > 0 ? dv.numDanger : ''}`}>
+                            {formatCurrency(totalDeuda)}
+                        </p>
+                        <p className={dv.kpiSub}>
+                            {facturasPendientes.length} factura{facturasPendientes.length === 1 ? '' : 's'} pendiente{facturasPendientes.length === 1 ? '' : 's'}
+                        </p>
                     </div>
                 </div>
 
-                <div className="space-y-4">
-                    <FacturasList pendingOnly={true} />
-                </div>
+                <FacturasList pendingOnly={true} />
             </div>
         );
     };
 
+    const tabs: { id: Tab; label: string }[] = [
+        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'proveedores', label: 'Proveedores' },
+        { id: 'facturas', label: 'Facturas' },
+        { id: 'pagos', label: 'Pagos' },
+    ];
+
     return (
-        <div className="p-4 pb-24">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-purple-600 rounded-2xl shadow-lg shadow-purple-500/30">
-                        <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z" />
-                        </svg>
+        <div className={dv.container}>
+            <div className={styles.pluginHeader}>
+                <div className={styles.brandRow}>
+                    <div className={styles.brandIcon}>
+                        <Wallet size={22} />
                     </div>
                     <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-black text-gray-800 dark:text-white">Proveedores & Compras</h1>
-                            <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-bold border border-purple-200 dark:border-purple-800">v1.0.0</span>
+                        <div className={dv.toolbarGroup}>
+                            <h1 className={dv.title}>Proveedores & Compras</h1>
+                            <span className={`${dv.badge} ${dv.badgeInfo}`}>v1.0.0</span>
                         </div>
-                        <p className="text-sm text-gray-500">Gestión de facturas y cuentas corrientes</p>
+                        <p className={dv.subtitle}>Gestión de facturas y cuentas corrientes</p>
                     </div>
                 </div>
-                
-                <div className="w-full md:w-[350px]">
+
+                <div className={styles.ojoWrap}>
                     <OjoMagicoArea />
                 </div>
             </div>
 
-            {/* Tabs */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl mb-6 gap-1">
-                <button 
-                    onClick={() => setActiveTab('dashboard')}
-                    className={`py-2.5 text-sm font-bold rounded-lg transition-all ${activeTab === 'dashboard' ? 'bg-white dark:bg-gray-700 shadow-sm text-purple-600' : 'text-gray-500'}`}
-                >
-                    Dashboard
-                </button>
-                <button 
-                    onClick={() => setActiveTab('proveedores')}
-                    className={`py-2.5 text-sm font-bold rounded-lg transition-all ${activeTab === 'proveedores' ? 'bg-white dark:bg-gray-700 shadow-sm text-purple-600' : 'text-gray-500'}`}
-                >
-                    Proveedores
-                </button>
-                <button 
-                    onClick={() => setActiveTab('facturas')}
-                    className={`py-2.5 text-sm font-bold rounded-lg transition-all ${activeTab === 'facturas' ? 'bg-white dark:bg-gray-700 shadow-sm text-purple-600' : 'text-gray-500'}`}
-                >
-                    Facturas
-                </button>
-                <button 
-                    onClick={() => setActiveTab('pagos')}
-                    className={`py-2.5 text-sm font-bold rounded-lg transition-all ${activeTab === 'pagos' ? 'bg-white dark:bg-gray-700 shadow-sm text-purple-600' : 'text-gray-500'}`}
-                >
-                    Pagos
-                </button>
+            <div className={dv.segmented} role="tablist" aria-label="Secciones de proveedores">
+                {tabs.map((tab) => (
+                    <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`${dv.segButton} ${activeTab === tab.id ? dv.segButtonActive : ''}`}
+                    >
+                        {tab.label}
+                    </button>
+                ))}
             </div>
 
             {activeTab === 'dashboard' && renderDashboard()}

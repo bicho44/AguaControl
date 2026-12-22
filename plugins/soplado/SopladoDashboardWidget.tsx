@@ -52,7 +52,7 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {/* Quick Actions for Soplador */}
             {isSoplador && (
-                <div className="grid">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--space-3)' }}>
                     <AppButton 
                         onClick={() => onAction?.('produccion')}
                         style={{ height: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: 'var(--radius-md)' }}

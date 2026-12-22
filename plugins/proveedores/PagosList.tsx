@@ -1,49 +1,61 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { Plus } from 'lucide-react';
 import { useDataStore } from '../../hooks/useDataStore';
-import AppButton from '../../components/ui/AppButton';
+import { Button, Card } from '../../src/shared/ui';
+import { formatCurrency } from '../../src/shared/utils/format';
 import { PagoProveedorModal } from './PagoProveedorModal';
 import { formatFacturaNumber } from './FacturasList';
+import dv from '../../src/shared/ui/DataView.module.css';
 
 export const PagosList: React.FC = () => {
     const { pagosProveedor, facturasProveedor, proveedores } = useDataStore();
     const [isModalOpen, setIsModalOpen] = useState(false);
 
+    const sortedPagos = useMemo(
+        () => [...pagosProveedor].sort((a, b) => b.fecha.localeCompare(a.fecha)),
+        [pagosProveedor]
+    );
+
     return (
-        <div className="space-y-4">
-            <div className="flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-4 rounded-xl border dark:border-gray-700">
-                <h3 className="text-lg font-bold text-gray-800 dark:text-white">Pagos Emitidos</h3>
-                <AppButton onClick={() => setIsModalOpen(true)}>+ Registrar Pago</AppButton>
+        <div className={dv.container}>
+            <div className={dv.headerRow}>
+                <h3 className={dv.title} style={{ fontSize: 'var(--text-lg)' }}>Pagos Emitidos</h3>
+                <Button onClick={() => setIsModalOpen(true)}>
+                    <Plus size={15} /> Registrar Pago
+                </Button>
             </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow overflow-hidden border border-gray-200 dark:border-gray-700">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
-                        <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200 uppercase text-xs font-bold">
+            <Card compact>
+                <div className={dv.tableWrap}>
+                    <table className={dv.table}>
+                        <thead>
                             <tr>
-                                <th className="px-4 py-3">Fecha</th>
-                                <th className="px-4 py-3">Proveedor</th>
-                                <th className="px-4 py-3">Factura</th>
-                                <th className="px-4 py-3">Importe</th>
-                                <th className="px-4 py-3">Método</th>
+                                <th>Fecha</th>
+                                <th>Proveedor</th>
+                                <th>Factura</th>
+                                <th className={dv.right}>Importe</th>
+                                <th>Método</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                            {pagosProveedor.sort((a,b) => b.fecha.localeCompare(a.fecha)).map(p => {
-                                const prov = proveedores.find(pr => pr.id === p.proveedorId);
-                                const fac = facturasProveedor.find(f => f.id === p.facturaProveedorId);
+                        <tbody>
+                            {sortedPagos.map((p) => {
+                                const prov = proveedores.find((pr) => pr.id === p.proveedorId);
+                                const fac = facturasProveedor.find((f) => f.id === p.facturaProveedorId);
                                 return (
-                                    <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                                        <td className="px-4 py-3">{p.fecha}</td>
-                                        <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{prov?.nombre || 'Desconocido'}</td>
-                                        <td className="px-4 py-3">{fac ? formatFacturaNumber(fac) : 'A Cuenta / Adelanto'}</td>
-                                        <td className="px-4 py-3 font-bold text-green-600">${p.monto.toFixed(2)}</td>
-                                        <td className="px-4 py-3">{p.metodo}</td>
+                                    <tr key={p.id}>
+                                        <td className={dv.mono}>{p.fecha}</td>
+                                        <td className={dv.primaryCell}>{prov?.nombre || 'Desconocido'}</td>
+                                        <td className={dv.mono}>{fac ? formatFacturaNumber(fac) : 'A Cuenta / Adelanto'}</td>
+                                        <td className={`${dv.num} ${dv.numSuccess}`}>{formatCurrency(p.monto)}</td>
+                                        <td>
+                                            <span className={`${dv.badge} ${dv.badgeMuted}`}>{p.metodo}</span>
+                                        </td>
                                     </tr>
-                                )
+                                );
                             })}
-                            {pagosProveedor.length === 0 && (
+                            {sortedPagos.length === 0 && (
                                 <tr>
-                                    <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                                    <td colSpan={5} className={dv.empty}>
                                         No hay pagos emitidos.
                                     </td>
                                 </tr>
@@ -51,7 +63,7 @@ export const PagosList: React.FC = () => {
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </Card>
 
             <PagoProveedorModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
         </div>

@@ -45,7 +45,7 @@ describe('FacturasList Component', () => {
 
     it('opens the add factura modal', async () => {
         render(<FacturasList />);
-        const addButton = screen.getByText('+ Ingresar Factura');
+        const addButton = screen.getByRole('button', { name: /Ingresar Factura/i });
         fireEvent.click(addButton);
         expect(screen.getByText('Total ($) *')).toBeDefined(); // Form element
     });

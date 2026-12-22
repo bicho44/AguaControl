@@ -72,22 +72,22 @@ describe('SopladoPlugin Interface', () => {
         
         // Verifica que estemos en la pestaña predeterminada: 'dashboard'
         // El total histórico producido debe ser 50 + 100 = 150
-        expect(screen.getByText('Total Producido (Histórico)')).toBeDefined();
+        expect(screen.getByText(/Total Producido \(Histórico\)/i)).toBeDefined();
         // Hay dos elementos con '150' (uno en total y otro en el stock del molde del mock)
         expect(screen.getAllByText('150').length).toBeGreaterThan(0); 
 
         // El total histórico entregado debe ser 30 + 20 = 50
-        expect(screen.getByText('Total Entregado')).toBeDefined();
+        expect(screen.getByText(/Total Entregado/i)).toBeDefined();
         expect(screen.getAllByText('50').length).toBeGreaterThan(0);
 
         // El stock actual del molde
-        expect(screen.getByText('Stock Soplado Actual (Terminados)')).toBeDefined();
+        expect(screen.getByText(/Stock Soplado Actual \(Terminados\)/i)).toBeDefined();
         // Hay un molde de 20L. produccion (50+100=150) - entregas (30+20=50) = 100 de stock dinamico final
         expect(screen.getByText('BIDON 20L')).toBeDefined();
         expect(screen.getAllByText('100').length).toBeGreaterThan(0);
 
         // Check if cards for Insumos Asociados is rendered correctly based on frozen mock memory
-        expect(screen.getByText('Stock Insumos Asociados')).toBeDefined();
+        expect(screen.getByText(/Stock Insumos Asociados/i)).toBeDefined();
     });
 
     test('shows producto destino selector when PLANTA is selected in Entrega', () => {
@@ -97,10 +97,10 @@ describe('SopladoPlugin Interface', () => {
         fireEvent.click(screen.getByText('Logística'));
 
         // Hacer click en "+ Registrar Entrega"
-        fireEvent.click(screen.getByText('+ Registrar Entrega'));
+        fireEvent.click(screen.getByRole('button', { name: /Registrar Entrega/i }));
 
         // Por defecto debería estar seleccionado PLANTA y mostrar el AppSelect asociado
-        const selectorDestino = screen.getByText('Asociar a Producto (Stock Envases de Planta)');
+        const selectorDestino = screen.getByText(/Asociar a Producto/i);
         expect(selectorDestino).toBeDefined();
 
         // Hacer click en el input para abrir el dropdown del SearchableSelect
@@ -116,14 +116,14 @@ describe('SopladoPlugin Interface', () => {
         render(<SopladoPlugin />);
         
         // 1. Initial should be Dashboard
-        expect(screen.getByText('Evolución de Salidas (Diario)')).toBeDefined();
+        expect(screen.getByText(/Evolución de Salidas \(Diario\)/i)).toBeDefined();
 
         // 2. Click Producción and verify it renders without crashing (must contain Producción Diaria)
         fireEvent.click(screen.getByText('Producción'));
-        expect(screen.getByText('Producción Diaria')).toBeDefined();
+        expect(screen.getByText(/Producción Diaria/i)).toBeDefined();
 
         // 3. Click Logística and verify it renders without crashing (must contain Entregas y Salidas)
         fireEvent.click(screen.getByText('Logística'));
-        expect(screen.getByText('Entregas y Salidas')).toBeDefined();
+        expect(screen.getByText(/Entregas y Salidas/i)).toBeDefined();
     });
 });

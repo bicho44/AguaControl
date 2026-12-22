@@ -1,35 +1,37 @@
 import React from 'react';
 import { isPluginEnabledById, updatePluginConfig } from '../../src/core/plugins/config';
+import dv from '../../src/shared/ui/DataView.module.css';
 import { PluginSettingsProps } from '../types';
 
 export const ProveedoresSettings: React.FC<PluginSettingsProps> = ({ settings, updateSettings }) => {
-    const isEnabled = isPluginEnabledById(settings, 'proveedores');
+  const isEnabled = isPluginEnabledById(settings, 'proveedores');
 
-    const handleToggle = () => {
-        updateSettings(updatePluginConfig(settings, 'proveedores', { enabled: !isEnabled }));
-    };
+  const handleToggle = () => {
+    updateSettings(updatePluginConfig(settings, 'proveedores', { enabled: !isEnabled }));
+  };
 
-    return (
+  return (
+    <div className={dv.form}>
+      <label className={`${dv.banner} ${isEnabled ? dv.bannerInfo : ''}`} style={{ cursor: 'pointer', alignItems: 'center' }}>
+        <input
+          type="checkbox"
+          checked={isEnabled}
+          onChange={handleToggle}
+          style={{ width: 16, height: 16, accentColor: 'var(--color-brand-600)' }}
+        />
         <div>
-            <div className="flex items-center justify-between">
-                <div>
-                    <h4 className="font-bold text-gray-800 dark:text-white">Módulo de Proveedores</h4>
-                    <p className="text-sm text-gray-500">Gestión de facturas y pagos (aparta la gestión de gastos fijos)</p>
-                </div>
-                <button
-                    onClick={handleToggle}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${isEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'}`}
-                >
-                    <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                    />
-                </button>
-            </div>
-            {isEnabled && (
-                <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg text-sm text-gray-600 dark:text-gray-400">
-                    El módulo se encuentra activado. Puedes acceder desde el menú lateral para gestionar proveedores, facturas de compra y pagos.
-                </div>
-            )}
+          <strong>Módulo de Proveedores</strong>
+          <div className={dv.mutedCell}>
+            Gestión de facturas y pagos (separa la gestión de gastos fijos).
+          </div>
         </div>
-    );
+      </label>
+
+      {isEnabled && (
+        <div className={dv.mutedCell}>
+          El módulo está activado. Podés acceder desde el menú lateral para gestionar proveedores, facturas de compra y pagos.
+        </div>
+      )}
+    </div>
+  );
 };

@@ -66,7 +66,7 @@ const NotificationContainer: React.FC = () => {
   const { notifications, removeNotification } = useNotification();
 
   return (
-    <div className="fixed top-4 right-4 z-[100] space-y-2">
+    <div className={styles.toastStack}>
       {notifications.map(notification => (
         <Notification
           key={notification.id}
@@ -219,11 +219,9 @@ function AppContent() {
           return renderViewWithFailsafe(plugin.name, <PluginComponent />);
         } else {
           return (
-             <div className="p-8">
-               <div className="bg-yellow-50 border-l-4 border-yellow-400 p-6 rounded-2xl flex flex-col gap-2">
-                 <h3 className="text-yellow-800 font-bold uppercase">Módulo Desactivado</h3>
-                 <p className="text-yellow-700 text-sm">Este módulo no está habilitado en la configuración de la empresa.</p>
-               </div>
+             <div className={styles.disabledModule}>
+               <h3>Módulo Desactivado</h3>
+               <p>Este módulo no está habilitado en la configuración de la empresa.</p>
              </div>
           );
         }
