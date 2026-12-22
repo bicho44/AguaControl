@@ -1,17 +1,12 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { Plus, Pencil, Archive, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Servicio, Producto, TipoServicio, TipoProducto, EstadoServicio, EstadoProducto } from '../types';
-import Card from '../components/Card';
+import { Button, Card, Input, Select } from '../src/shared/ui';
+import { formatCurrency } from '../src/shared/utils';
+import dv from '../src/shared/ui/DataView.module.css';
 import Modal from '../components/Modal';
-import { PencilIcon } from '../components/icons/PencilIcon';
-import { TrashIcon } from '../components/icons/TrashIcon';
 import { useNotification } from '../context/NotificationContext';
 import SearchableSelect from '../components/SearchableSelect';
-import { ReplyIcon } from '../components/icons/ReplyIcon';
-import AppButton from '../components/ui/AppButton';
-import AppInput from '../components/ui/AppInput';
-import AppSelect from '../components/ui/AppSelect';
-
-// Force sync
 
 interface ServiciosViewProps {
   servicios: Servicio[];
@@ -33,17 +28,23 @@ const ServicioForm: React.FC<{
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     const isNumber = ['montoMensual', 'consumoIncluido'].includes(name);
-    setFormData(prev => ({ ...prev, [name]: isNumber ? (value === '' ? undefined : Number(value)) : value }));
+    setFormData((prev) => ({
+      ...prev,
+      [name]: isNumber ? (value === '' ? undefined : Number(value)) : value,
+    }));
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = useCallback((e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    onSave(formData as Servicio);
-  }, [formData, onSave]);
+  const handleSubmit = useCallback(
+    (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
+      onSave(formData as Servicio);
+    },
+    [formData, onSave]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -56,98 +57,148 @@ const ServicioForm: React.FC<{
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
-  const productosActivos = useMemo(() => productos.filter(p => p.estado === EstadoProducto.ACTIVO), [productos]);
-  const equiposOptions = useMemo(() => productosActivos.filter(p => p.tipo === TipoProducto.EQUIPO).map(p => ({ value: p.id, label: p.nombre })), [productosActivos]);
-  const consumoOptions = useMemo(() => productosActivos.filter(p => p.tipo === TipoProducto.RETORNABLE || p.tipo === TipoProducto.DESCARTABLE).map(p => ({ value: p.id, label: p.nombre })), [productosActivos]);
+  const productosActivos = useMemo(
+    () => productos.filter((p) => p.estado === EstadoProducto.ACTIVO),
+    [productos]
+  );
+  const equiposOptions = useMemo(
+    () => productosActivos.filter((p) => p.tipo === TipoProducto.EQUIPO).map((p) => ({ value: p.id, label: p.nombre })),
+    [productosActivos]
+  );
+  const consumoOptions = useMemo(
+    () =>
+      productosActivos
+        .filter((p) => p.tipo === TipoProducto.RETORNABLE || p.tipo === TipoProducto.DESCARTABLE)
+        .map((p) => ({ value: p.id, label: p.nombre })),
+    [productosActivos]
+  );
 
   const showEquipo = formData.tipo !== TipoServicio.SOLO_CONSUMO;
-  const showMonto = formData.tipo === TipoServicio.ABONO_FIJO || formData.tipo === TipoServicio.ALQUILER_PURO;
+  const showMonto =
+    formData.tipo === TipoServicio.ABONO_FIJO || formData.tipo === TipoServicio.ALQUILER_PURO;
   const showConsumo = formData.tipo === TipoServicio.ABONO_FIJO;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <h2 className="text-2xl font-bold text-gray-800 dark:text-white pr-12">{servicio.id ? 'Editar' : 'Nuevo'} Servicio</h2>
-      
-      <AppInput 
-        label="Nombre del Servicio"
-        id="nombre" 
-        type="text" 
-        name="nombre" 
-        placeholder="Ej: Abono 4 Bidones" 
-        value={formData.nombre || ''} 
-        onChange={handleChange} 
-        required 
+    <form onSubmit={handleSubmit} className={dv.form}>
+      <Input
+        label="Nombre del servicio"
+        id="nombre"
+        type="text"
+        name="nombre"
+        placeholder="Ej: Abono 4 Bidones"
+        value={formData.nombre || ''}
+        onChange={handleChange}
+        required
       />
 
-      <AppSelect 
-        label="Tipo de Servicio"
-        id="tipo" 
-        name="tipo" 
-        value={formData.tipo || ''} 
-        onChange={handleChange} 
+      <Select
+        label="Tipo de servicio"
+        id="tipo"
+        name="tipo"
+        value={formData.tipo || ''}
+        onChange={handleChange}
         required
         options={[
           { value: '', label: 'Seleccionar tipo' },
-          ...Object.values(TipoServicio).map(t => ({ value: t, label: t }))
+          ...Object.values(TipoServicio).map((t) => ({ value: t, label: t })),
         ]}
       />
-      
-      <div>
-        <label htmlFor="descripcion" className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest ml-1 mb-1 block">Descripción (Opcional)</label>
-        <textarea id="descripcion" name="descripcion" placeholder="Detalles del servicio..." value={formData.descripcion || ''} onChange={handleChange} rows={2} className="w-full p-3.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-700/50 dark:text-white outline-none focus:ring-2 focus:ring-primary-500 transition-all" />
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
+        <label htmlFor="descripcion" className={dv.kpiLabel} style={{ margin: 0 }}>
+          Descripción (opcional)
+        </label>
+        <textarea
+          id="descripcion"
+          name="descripcion"
+          placeholder="Detalles del servicio..."
+          value={formData.descripcion || ''}
+          onChange={handleChange}
+          rows={2}
+          className={dv.textarea}
+          style={{ minHeight: '4.5rem', fontFamily: 'var(--font-sans)' }}
+        />
       </div>
 
-      <fieldset className="border-t dark:border-gray-600 pt-4 space-y-4">
-        <legend className="text-lg font-medium text-gray-800 dark:text-white px-2 -mb-2">Valores por Defecto</legend>
-        
-        {showEquipo && (
-          <div>
-            <SearchableSelect label="Equipo por Defecto" options={equiposOptions} value={formData.productoId || ''} onChange={(value) => handleSelectChange('productoId', value)} placeholder="Seleccionar Equipo" />
-          </div>
-        )}
-        
-        {showMonto && (
-          <AppInput 
-            label="Monto Mensual por Defecto ($)"
-            id="montoMensual" 
-            type="number" 
-            name="montoMensual" 
-            placeholder="5000" 
-            value={formData.montoMensual ?? ''} 
-            onChange={handleChange} 
-            min="0" 
-            step="0.01" 
-          />
-        )}
-
-        {showConsumo && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <SearchableSelect label="Producto de Consumo" options={consumoOptions} value={formData.productoConsumoId || ''} onChange={(value) => handleSelectChange('productoConsumoId', value)} placeholder="Seleccionar Producto" />
-            </div>
-            <AppInput 
-              label="Cantidad Incluida"
-              id="consumoIncluido" 
-              type="number" 
-              name="consumoIncluido" 
-              placeholder="4" 
-              value={formData.consumoIncluido ?? ''} 
-              onChange={handleChange} 
-              min="0" 
+      <Card title="Valores por defecto" compact>
+        <div className={dv.form}>
+          {showEquipo && (
+            <SearchableSelect
+              label="Equipo por defecto"
+              options={equiposOptions}
+              value={formData.productoId || ''}
+              onChange={(value) => handleSelectChange('productoId', value)}
+              placeholder="Seleccionar equipo"
             />
-          </div>
-        )}
-      </fieldset>
+          )}
 
-      <div className="flex justify-end gap-2 pt-4">
-        <AppButton variant="secondary" onClick={onClose}>Cancelar</AppButton>
-        <AppButton variant="primary" type="submit">Guardar Servicio <span className="opacity-60 text-[10px] ml-1 font-normal">(Ctrl+Enter)</span></AppButton>
+          {showMonto && (
+            <Input
+              label="Monto mensual por defecto ($)"
+              id="montoMensual"
+              type="number"
+              inputMode="decimal"
+              name="montoMensual"
+              placeholder="5000"
+              value={formData.montoMensual ?? ''}
+              onChange={handleChange}
+              min="0"
+              step="0.01"
+            />
+          )}
+
+          {showConsumo && (
+            <div className={dv.grid2}>
+              <SearchableSelect
+                label="Producto de consumo"
+                options={consumoOptions}
+                value={formData.productoConsumoId || ''}
+                onChange={(value) => handleSelectChange('productoConsumoId', value)}
+                placeholder="Seleccionar producto"
+              />
+              <Input
+                label="Cantidad incluida"
+                id="consumoIncluido"
+                type="number"
+                inputMode="numeric"
+                name="consumoIncluido"
+                placeholder="4"
+                value={formData.consumoIncluido ?? ''}
+                onChange={handleChange}
+                min="0"
+              />
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <div className={dv.formFooter}>
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button variant="primary" type="submit">
+          <span>Guardar servicio</span>
+          <span className={dv.shortcut}>(Ctrl+Enter)</span>
+        </Button>
       </div>
     </form>
-  )
-}
+  );
+};
 
-const ServiciosView: React.FC<ServiciosViewProps> = ({ servicios, productos, addServicio, updateServicio, deleteServicio, reactivarServicio }) => {
+const FILTER_OPTIONS: Array<{ value: EstadoServicio | 'todos'; label: string }> = [
+  { value: EstadoServicio.ACTIVO, label: 'Activos' },
+  { value: EstadoServicio.INACTIVO, label: 'Inactivos' },
+  { value: 'todos', label: 'Todos' },
+];
+
+const ServiciosView: React.FC<ServiciosViewProps> = ({
+  servicios,
+  productos,
+  addServicio,
+  updateServicio,
+  deleteServicio,
+  reactivarServicio,
+}) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingServicio, setEditingServicio] = useState<Partial<Servicio> | null>(null);
   const [servicioParaBaja, setServicioParaBaja] = useState<Servicio | null>(null);
@@ -169,15 +220,14 @@ const ServiciosView: React.FC<ServiciosViewProps> = ({ servicios, productos, add
       console.error(e);
     }
   };
-  
+
   const handleBajaConfirm = () => {
     if (!servicioParaBaja) return;
     try {
-        deleteServicio(servicioParaBaja.id);
-        showNotification('Servicio dado de baja con éxito.', 'success');
+      deleteServicio(servicioParaBaja.id);
+      showNotification('Servicio dado de baja con éxito.', 'success');
     } catch (e) {
-        const message = e instanceof Error ? e.message : 'Error al dar de baja el servicio.';
-        showNotification(message, 'error');
+      showNotification(e instanceof Error ? e.message : 'Error al dar de baja el servicio.', 'error');
     }
     setServicioParaBaja(null);
   };
@@ -187,103 +237,132 @@ const ServiciosView: React.FC<ServiciosViewProps> = ({ servicios, productos, add
     setIsModalOpen(true);
   }, []);
 
-  // FIX: Add missing openEditModal function
-  const openEditModal = (servicio: Servicio) => {
-    setEditingServicio(servicio);
-    setIsModalOpen(true);
-  };
-
   useEffect(() => {
     const handleGlobalKeys = (e: KeyboardEvent) => {
-        if (e.altKey && (e.key === 'n' || e.key === 'N') && !isModalOpen) {
-            e.preventDefault();
-            openNewModal();
-        }
+      if (e.altKey && (e.key === 'n' || e.key === 'N') && !isModalOpen) {
+        e.preventDefault();
+        openNewModal();
+      }
     };
     window.addEventListener('keydown', handleGlobalKeys);
     return () => window.removeEventListener('keydown', handleGlobalKeys);
   }, [isModalOpen, openNewModal]);
 
   const filteredServicios = useMemo(() => {
-    let serviciosFiltrados = [...servicios].sort((a,b) => a.nombre.localeCompare(b.nombre));
-    if (statusFilter !== 'todos') {
-      serviciosFiltrados = serviciosFiltrados.filter(s => s.estado === statusFilter);
-    }
-    return serviciosFiltrados;
+    const list = [...servicios].sort((a, b) => a.nombre.localeCompare(b.nombre));
+    return statusFilter === 'todos' ? list : list.filter((s) => s.estado === statusFilter);
   }, [servicios, statusFilter]);
 
   return (
-    <div className="space-y-6 pt-12 md:pt-0">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Servicios</h1>
-        <AppButton onClick={openNewModal}>
-          + Nuevo Servicio <span className="opacity-60 text-[10px] ml-1 font-normal">(Alt+N)</span>
-        </AppButton>
-      </div>
-      
-      <div className="flex items-center space-x-4 bg-gray-200 dark:bg-gray-700 p-2 rounded-md w-fit">
-        <span className="font-medium text-sm">Mostrar:</span>
-        <label className="flex items-center cursor-pointer text-sm"><input type="radio" name="statusFilter" value="Activo" checked={statusFilter === 'Activo'} onChange={() => setStatusFilter(EstadoServicio.ACTIVO)} className="form-radio mr-1 text-primary-600" /> Activos</label>
-        <label className="flex items-center cursor-pointer text-sm"><input type="radio" name="statusFilter" value="Inactivo" checked={statusFilter === 'Inactivo'} onChange={() => setStatusFilter(EstadoServicio.INACTIVO)} className="form-radio mr-1 text-primary-600" /> Inactivos</label>
-        <label className="flex items-center cursor-pointer text-sm"><input type="radio" name="statusFilter" value="todos" checked={statusFilter === 'todos'} onChange={() => setStatusFilter('todos')} className="form-radio mr-1 text-primary-600" /> Todos</label>
+    <section className={dv.container} aria-label="Catálogo de servicios">
+      <div className={dv.toolbar}>
+        <div className={dv.segmented} role="tablist" aria-label="Filtrar por estado">
+          {FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === opt.value}
+              onClick={() => setStatusFilter(opt.value)}
+              className={`${dv.segButton} ${statusFilter === opt.value ? dv.segButtonActive : ''}`.trim()}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <Button onClick={openNewModal}>
+          <Plus size={16} aria-hidden="true" />
+          <span>Nuevo servicio</span>
+          <span className={dv.shortcut}>(Alt+N)</span>
+        </Button>
       </div>
 
       <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+        <div className={dv.tableWrap}>
+          <table className={dv.table}>
+            <thead>
               <tr>
-                <th scope="col" className="px-6 py-3">Nombre del Servicio</th>
-                <th scope="col" className="px-6 py-3">Tipo</th>
-                <th scope="col" className="px-6 py-3">Monto por Defecto</th>
-                <th scope="col" className="px-6 py-3">Estado</th>
-                <th scope="col" className="px-6 py-3"><span className="sr-only">Acciones</span></th>
+                <th>Nombre del servicio</th>
+                <th>Tipo</th>
+                <th className={dv.right}>Monto por defecto</th>
+                <th>Estado</th>
+                <th className={dv.right}>Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {filteredServicios.map(servicio => {
+              {filteredServicios.map((servicio) => {
                 const isInactive = servicio.estado === EstadoServicio.INACTIVO;
-                return(
-                <tr key={servicio.id} className={`border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-opacity ${isInactive ? 'opacity-60' : 'bg-white dark:bg-gray-800'}`}>
-                  <td className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">{servicio.nombre}</td>
-                  <td className="px-6 py-4">{servicio.tipo}</td>
-                  <td className="px-6 py-4">
-                    {servicio.montoMensual ? `$${servicio.montoMensual.toLocaleString('es-AR')}` : 'N/A'}
-                  </td>
-                   <td className="px-6 py-4">
-                     <span className={`px-2 py-1 text-xs font-semibold rounded-full ${isInactive ? 'bg-gray-200 text-gray-800 dark:bg-gray-600 dark:text-gray-200' : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'}`}>
+                return (
+                  <tr key={servicio.id} className={isInactive ? dv.inactiveRow : undefined}>
+                    <td className={dv.primaryCell}>{servicio.nombre}</td>
+                    <td>{servicio.tipo}</td>
+                    <td className={dv.num}>
+                      {servicio.montoMensual ? formatCurrency(servicio.montoMensual) : 'N/A'}
+                    </td>
+                    <td>
+                      <span className={`${dv.badge} ${isInactive ? dv.badgeMuted : dv.badgeSuccess}`}>
                         {servicio.estado}
-                     </span>
-                   </td>
-                  <td className="px-6 py-4 text-right flex justify-end gap-2">
-                    <button onClick={() => openEditModal(servicio)} className="text-blue-500 hover:text-blue-700 p-1"><PencilIcon /></button>
-                    {isInactive ? (
-                      <button 
-                        onClick={() => {
-                          reactivarServicio(servicio.id);
-                          showNotification('Servicio reactivado.', 'success');
-                        }}
-                        className="text-green-500 hover:text-green-700 p-1"
-                        title="Reactivar Servicio"
-                      >
-                        <ReplyIcon />
-                      </button>
-                    ) : (
-                      <button onClick={() => setServicioParaBaja(servicio)} className="text-red-500 hover:text-red-700 p-1" title="Dar de Baja">
-                          <TrashIcon />
-                      </button>
-                    )}
+                      </span>
+                    </td>
+                    <td className={dv.right}>
+                      <div className={dv.actionGroup}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Editar ${servicio.nombre}`}
+                          onClick={() => {
+                            setEditingServicio(servicio);
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </Button>
+                        {isInactive ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Reactivar ${servicio.nombre}`}
+                            onClick={() => {
+                              reactivarServicio(servicio.id);
+                              showNotification('Servicio reactivado.', 'success');
+                            }}
+                          >
+                            <RotateCcw size={14} aria-hidden="true" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Dar de baja ${servicio.nombre}`}
+                            onClick={() => setServicioParaBaja(servicio)}
+                          >
+                            <Archive size={14} aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredServicios.length === 0 && (
+                <tr>
+                  <td colSpan={5} className={dv.empty}>
+                    No hay servicios que coincidan con el filtro.
                   </td>
                 </tr>
-              )})}
+              )}
             </tbody>
           </table>
-          {filteredServicios.length === 0 && <p className="text-center py-4 text-gray-500">No hay servicios que coincidan con el filtro.</p>}
         </div>
       </Card>
-      
+
       {isModalOpen && (
-        <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title={editingServicio?.id ? 'Editar servicio' : 'Nuevo servicio'}
+        >
           <ServicioForm
             servicio={editingServicio || {}}
             productos={productos}
@@ -294,38 +373,31 @@ const ServiciosView: React.FC<ServiciosViewProps> = ({ servicios, productos, add
       )}
 
       {servicioParaBaja && (
-        <Modal isOpen={!!servicioParaBaja} onClose={() => setServicioParaBaja(null)}>
-            <div className="p-4 text-center">
-                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/50">
-                    <svg className="h-6 w-6 text-red-600 dark:text-red-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                    </svg>
-                </div>
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-white mt-4 pr-12">Confirmar Baja de Servicio</h2>
-                <p className="text-gray-600 dark:text-gray-300 my-4">
-                    ¿Está seguro de que desea dar de baja el servicio <strong>"{servicioParaBaja.nombre}"</strong>?
-                    <br />
-                    El servicio pasará a estado 'Inactivo' y no podrá ser seleccionado para nuevos contratos.
-                </p>
-                <div className="flex justify-center space-x-4">
-                    <button
-                        onClick={() => setServicioParaBaja(null)}
-                        className="px-6 py-2 rounded-md bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-500"
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        onClick={handleBajaConfirm}
-                        className="px-6 py-2 rounded-md bg-red-600 text-white hover:bg-red-700"
-                    >
-                        Sí, Dar de Baja
-                    </button>
-                </div>
+        <Modal
+          isOpen={!!servicioParaBaja}
+          onClose={() => setServicioParaBaja(null)}
+          title="Confirmar baja de servicio"
+        >
+          <div className={dv.form}>
+            <div className={`${dv.banner} ${dv.bannerDanger}`}>
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+              <span>
+                ¿Seguro que querés dar de baja el servicio <strong>“{servicioParaBaja.nombre}”</strong>? Pasará a estado Inactivo y no podrá usarse en nuevos contratos.
+              </span>
             </div>
+            <div className={dv.formFooter}>
+              <Button variant="secondary" onClick={() => setServicioParaBaja(null)}>
+                Cancelar
+              </Button>
+              <Button variant="danger" onClick={handleBajaConfirm}>
+                Sí, dar de baja
+              </Button>
+            </div>
+          </div>
         </Modal>
       )}
-    </div>
-  )
-}
+    </section>
+  );
+};
 
 export default ServiciosView;
