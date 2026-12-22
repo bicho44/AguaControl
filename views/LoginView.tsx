@@ -74,9 +74,9 @@ const LoginView: React.FC = () => {
       console.error("Error de autenticación completo:", error);
       let msg = 'Error desconocido de autenticación.';
       
-      // Errores de Permisos (EL TEMA ACTUAL)
+      // Errores de Permisos
       if (error.code === 'permission-denied' || error.message?.includes('permission-denied')) {
-          msg = '⛔ ACCESO DENEGADO A BASE DE DATOS. Ve a Firebase Console -> Firestore -> Reglas y cámbialas a "allow read, write: if true;"';
+          msg = 'No tienes permisos suficientes para acceder a la base de datos. Contactá al administrador para revisar las reglas de seguridad de Firestore.';
       }
       // Errores comunes de usuario
       else if (error.code === 'auth/email-already-in-use') msg = 'Este email ya está registrado. Intenta iniciar sesión.';
