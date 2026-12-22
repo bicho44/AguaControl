@@ -1,16 +1,12 @@
 import React from 'react';
+import { isPluginEnabledById, updatePluginConfig } from '../../src/core/plugins/config';
+import { PluginSettingsProps } from '../types';
 
-export const ProveedoresSettings: React.FC<{ settings: any, updateSettings: (settings: any) => void }> = ({ settings, updateSettings }) => {
-    const isEnabled = settings?.proveedoresConfig?.enabled || false;
+export const ProveedoresSettings: React.FC<PluginSettingsProps> = ({ settings, updateSettings }) => {
+    const isEnabled = isPluginEnabledById(settings, 'proveedores');
 
     const handleToggle = () => {
-        updateSettings({
-            ...settings,
-            proveedoresConfig: {
-                ...(settings?.proveedoresConfig || {}),
-                enabled: !isEnabled
-            }
-        });
+        updateSettings(updatePluginConfig(settings, 'proveedores', { enabled: !isEnabled }));
     };
 
     return (

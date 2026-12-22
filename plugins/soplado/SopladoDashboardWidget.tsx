@@ -6,6 +6,7 @@ import AppButton from '../../components/ui/AppButton';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Rol } from '../../types';
 import { useDataStore } from '../../hooks/useDataStore';
+import { isPluginEnabledById } from '../../src/core/plugins/config';
 
 import { Preforma, Molde, ProduccionSoplado, EntregaSoplado, SopladoDashboardSettings } from './types';
 
@@ -25,9 +26,8 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
     } = useDataStore();
 
     const isSoplador = user?.rol === Rol.SOPLADOR;
-    const settings = empresaSettings?.sopladoConfig;
 
-    if (!settings?.enabled) return null;
+    if (!isPluginEnabledById(empresaSettings, 'soplado')) return null;
 
     // --- DATA PREPARATION ---
     const last7Days = Array.from({ length: 7 }, (_, i) => {

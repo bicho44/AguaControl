@@ -70,17 +70,11 @@ import {
 import { cleanUndefineds } from '../src/shared/utils/sanitize';
 import { getLocalDateString } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
+import { isPluginEnabledById } from '../src/core/plugins/config';
 
 const APP_LOG_VERSION = '2.9.0';
 
-const isLegacyOrUnifiedPluginEnabled = (settings: EmpresaSettings, pluginId: 'soplado' | 'proveedores'): boolean => {
-    if (settings.pluginsConfig?.[pluginId] !== undefined) {
-        return settings.pluginsConfig[pluginId]?.enabled === true;
-    }
-    const legacyKey = `${pluginId}Config` as keyof EmpresaSettings;
-    const legacyConfig = settings[legacyKey] as { enabled?: boolean } | undefined;
-    return legacyConfig?.enabled === true;
-};
+const isLegacyOrUnifiedPluginEnabled = isPluginEnabledById;
 
 const useDataStoreInternal = () => {
     const { user } = useAuth();

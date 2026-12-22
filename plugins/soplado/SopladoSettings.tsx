@@ -1,24 +1,18 @@
-
 import React from 'react';
 import AppButton from '../../components/ui/AppButton';
 import Card from '../../components/Card';
+import { getPluginConfig, updatePluginConfig } from '../../src/core/plugins/config';
+import { PluginSettingsProps } from '../types';
 
-interface SopladoSettingsProps {
-  settings: any;
-  updateSettings: (newSettings: any) => void;
-}
-
-const SopladoSettings: React.FC<SopladoSettingsProps> = ({ settings, updateSettings }) => {
-  const config = settings.sopladoConfig || { enabled: false, integrationEnabled: false };
+const SopladoSettings: React.FC<PluginSettingsProps> = ({ settings, updateSettings }) => {
+  const storedConfig = getPluginConfig<{ enabled?: boolean; integrationEnabled?: boolean }>(settings, 'soplado');
+  const config = {
+    enabled: storedConfig.enabled === true,
+    integrationEnabled: storedConfig.integrationEnabled === true,
+  };
 
   const handleChange = (field: string, value: any) => {
-    updateSettings({
-      ...settings,
-      sopladoConfig: {
-        ...config,
-        [field]: value
-      }
-    });
+    updateSettings(updatePluginConfig(settings, 'soplado', { [field]: value }));
   };
 
   return (

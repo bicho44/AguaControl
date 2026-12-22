@@ -14,7 +14,8 @@ import MapPickerModal from '../components/MapPickerModal';
 import AppButton from '../components/ui/AppButton';
 import AppInput from '../components/ui/AppInput';
 import AppSelect from '../components/ui/AppSelect';
-import plugins, { isPluginEnabled } from '../plugins';
+import plugins, { getPluginSettingsComponent, hasPluginSettingsComponent, isPluginEnabled } from '../plugins';
+import { updatePluginConfig } from '../src/core/plugins/config';
 
 // Force sync
 
@@ -143,28 +144,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
     if (!plugin) return;
     const currentStatus = isPluginEnabled(plugin, formData);
     const newStatus = !currentStatus;
-    
-    // Configuración unificada
-    const updatedPluginsConfig = {
-      ...(formData.pluginsConfig || {}),
-      [pluginId]: {
-        ...(formData.pluginsConfig?.[pluginId] || {}),
-        enabled: newStatus
-      }
-    };
-    
-    // Compatibilidad retroactiva específica (ej: sopladoConfig o proveedoresConfig)
-    const legacyConfigKey = `${pluginId}Config` as keyof typeof formData;
-    const updatedLegacyConfig = formData[legacyConfigKey] 
-      ? { ...(formData[legacyConfigKey] as any), enabled: newStatus }
-      : { enabled: newStatus };
-      
-    const updatedFormData = {
-      ...formData,
-      pluginsConfig: updatedPluginsConfig,
-      [legacyConfigKey]: updatedLegacyConfig
-    };
-    
+
+    const updatedFormData = updatePluginConfig(formData, pluginId, { enabled: newStatus });
+
     setFormData(updatedFormData);
     updateSettings(updatedFormData);
     showNotification(
@@ -419,7 +401,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {plugins.map(plugin => {
                 const isEnabled = isPluginEnabled(plugin, formData);
-                const SettingsComp = plugin.settingsComponent;
+                const SettingsComp = isEnabled && hasPluginSettingsComponent(plugin)
+                  ? getPluginSettingsComponent(plugin)
+                  : null;
                 return (
                   <div key={plugin.id} className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-md flex flex-col justify-between hover:shadow-xl transition-all h-full">
                     <div>
@@ -450,23 +434,22 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
                       </div>
 
                       <div className="text-xs text-gray-500 dark:text-gray-400 mb-4 bg-gray-50 dark:bg-gray-900/30 p-3 rounded-xl border border-gray-100/50 dark:border-gray-800/50">
-                        {plugin.id === 'soplado' && 'Gestión avanzada para el soplado de bidones, moldes, preformas y control de merma diaria.'}
-                        {plugin.id === 'notes' && 'Herramienta de Notas Rápidas para el administrador y el personal con acceso directo.'}
-                        {plugin.id === 'proveedores' && 'Ecosistema de Proveedores y compras secundarias con inyección de movimientos en caja.'}
-                        {!['soplado', 'notes', 'proveedores'].includes(plugin.id) && 'Mini-aplicación adicional para expandir la funcionalidad operativa actual.'}
+                        {plugin.description || 'Mini-aplicación adicional para expandir la funcionalidad operativa actual.'}
                       </div>
                     </div>
 
                     {isEnabled && SettingsComp && (
                       <div className="mt-2 pt-4 border-t border-gray-100 dark:border-gray-700/80">
                         <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3">Parámetros del Módulo</p>
-                        <SettingsComp 
-                          settings={formData} 
-                          updateSettings={(newSettings) => {
-                            setFormData(newSettings);
-                            updateSettings(newSettings);
-                          }} 
-                        />
+                        <React.Suspense fallback={<div className="text-xs text-gray-400 py-2">Cargando configuración...</div>}>
+                          <SettingsComp 
+                            settings={formData} 
+                            updateSettings={(newSettings) => {
+                              setFormData(newSettings);
+                              updateSettings(newSettings);
+                            }} 
+                          />
+                        </React.Suspense>
                       </div>
                     )}
                   </div>

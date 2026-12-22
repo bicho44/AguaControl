@@ -3,7 +3,7 @@ import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import LoginView from './views/LoginView';
 import SetupView from './views/SetupView';
-import plugins, { isPluginEnabled } from './plugins';
+import plugins, { getPluginComponent, isPluginEnabled } from './plugins';
 import { DataStoreProvider, useDataStore } from './hooks/useDataStore';
 import { View, Rol, LogLevel } from './types';
 import PluginErrorBoundary from './components/PluginErrorBoundary';
@@ -192,8 +192,8 @@ function AppContent() {
       const plugin = plugins.find(p => p.id === pluginId);
       if (plugin && plugin.roles.includes(user.rol)) {
         const isEnabled = isPluginEnabled(plugin, dataStore.empresaSettings);
-        if (isEnabled) {
-          const PluginComponent = plugin.component;
+        const PluginComponent = getPluginComponent(plugin);
+        if (isEnabled && PluginComponent) {
           return renderViewWithFailsafe(plugin.name, <PluginComponent />);
         } else {
           return (

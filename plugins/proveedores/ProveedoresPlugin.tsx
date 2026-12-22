@@ -21,6 +21,7 @@ import ProveedoresList from './ProveedoresList';
 import FacturasList from './FacturasList';
 import PagosList from './PagosList';
 import { OjoMagicoArea } from './OjoMagicoArea';
+import { isPluginEnabledById } from '../../src/core/plugins/config';
 
 export const ProveedoresPlugin: React.FC = () => {
     const { 
@@ -35,7 +36,7 @@ export const ProveedoresPlugin: React.FC = () => {
 
     const [activeTab, setActiveTab] = useState<'dashboard' | 'proveedores' | 'facturas' | 'pagos'>('dashboard');
 
-    if (!empresaSettings.proveedoresConfig?.enabled) {
+    if (!isPluginEnabledById(empresaSettings, 'proveedores')) {
         return (
             <div className="p-8 text-center bg-white dark:bg-gray-800 rounded-lg shadow mt-8">
                 <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

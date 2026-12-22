@@ -31,7 +31,7 @@ import { getLocalDateString } from '../utils/dateUtils';
 
 import RemitoForm from '../components/RemitoForm';
 import CajaUnifiedForm from '../components/CajaUnifiedForm';
-import plugins, { isPluginEnabled } from '../plugins';
+import plugins, { getPluginDashboardWidget, hasPluginDashboardWidget, isPluginEnabled } from '../plugins';
 import PluginErrorBoundary from '../components/PluginErrorBoundary';
 import { useDataStore } from '../hooks/useDataStore';
 
@@ -1591,10 +1591,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({
   
   if (user.rol === Rol.ADMINISTRADOR) {
       plugins.forEach(plugin => {
-          if (plugin.dashboardWidget) {
+          if (hasPluginDashboardWidget(plugin)) {
               const isEnabled = isPluginEnabled(plugin, empresaSettings);
-              if (isEnabled) {
-                  const Widget = plugin.dashboardWidget;
+              const Widget = isEnabled ? getPluginDashboardWidget(plugin) : null;
+              if (isEnabled && Widget) {
                   pluginWidgets[`plugin_${plugin.id}`] = (
                       <PluginErrorBoundary 
                           pluginName={plugin.name}
@@ -1612,7 +1612,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                           }}
                       >
                          <div className="h-full w-full">
-                           <Widget />
+                           <React.Suspense fallback={<div className="p-4 text-xs text-gray-400">Cargando widget...</div>}>
+                             <Widget />
+                           </React.Suspense>
                          </div>
                       </PluginErrorBoundary>
                   );

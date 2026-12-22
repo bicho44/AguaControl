@@ -1,7 +1,9 @@
+import React from 'react';
+import { AppPlugin, PluginActionSlotName, PluginActionSlotProps, PluginSettingsProps } from './types';
+import { EmpresaSettings } from '../types';
+import { isPluginEnabledById } from '../src/core/plugins/config';
 
-import { AppPlugin } from './types';
-
-// Cargamos dinámicamente todos los plugins que tengan un archivo index.tsx en su subdirectorio
+// Discover plugin manifests only. Heavy plugin UIs are loaded lazily via loadComponent/loadDashboardWidget/loadSettingsComponent.
 // @ts-ignore
 const modules = import.meta.glob('./*/index.tsx', { eager: true });
 
@@ -16,31 +18,67 @@ export const plugins: AppPlugin[] = Object.values(modules)
   });
 
 /**
- * Helper unificado para determinar si un plugin está habilitado/activo en la configuración de la empresa.
- * Soporta configuración unificada bajo settings.pluginsConfig[pluginId].enabled
- * y mantiene retrocompatibilidad con las configuraciones previas (ej: sopladoConfig o proveedoresConfig).
+ * Single source of truth to determine whether a plugin is enabled.
+ * Always defaults to `false` (explicit opt-in) unless the plugin declares `defaultEnabled: true`.
  */
-export const isPluginEnabled = (plugin: AppPlugin, settings: any): boolean => {
-  if (!settings) return true; // Por defecto asumimos activo para no bloquear flujos iniciales
+export const isPluginEnabled = (plugin: AppPlugin, settings: Partial<EmpresaSettings> | null | undefined): boolean => {
+  return isPluginEnabledById(settings, plugin.id, plugin.defaultEnabled ?? false);
+};
 
-  // 1. Verificación en la configuración unificada general de plugins de la empresa
-  if (settings.pluginsConfig?.[plugin.id] !== undefined) {
-    return settings.pluginsConfig[plugin.id].enabled === true;
+export const getPluginById = (pluginId: string): AppPlugin | undefined =>
+  plugins.find(p => p.id === pluginId);
+
+// Cached React.lazy wrappers so React does not remount plugin trees on re-renders
+const componentCache = new Map<string, React.ComponentType<any>>();
+const widgetCache = new Map<string, React.ComponentType<any>>();
+const settingsCache = new Map<string, React.ComponentType<PluginSettingsProps>>();
+
+export const getPluginComponent = (plugin: AppPlugin): React.ComponentType<any> | null => {
+  if (plugin.component) return plugin.component;
+  if (!plugin.loadComponent) return null;
+  if (!componentCache.has(plugin.id)) {
+    componentCache.set(plugin.id, React.lazy(plugin.loadComponent));
   }
+  return componentCache.get(plugin.id)!;
+};
 
-  // 2. Fallback de retrocompatibilidad directa específica por ID (ej. proveedoresConfig / sopladoConfig)
-  const legacySelector = `${plugin.id}Config`;
-  if (settings[legacySelector] && typeof settings[legacySelector].enabled === 'boolean') {
-    return settings[legacySelector].enabled;
+export const hasPluginDashboardWidget = (plugin: AppPlugin): boolean =>
+  Boolean(plugin.dashboardWidget || plugin.loadDashboardWidget);
+
+export const getPluginDashboardWidget = (plugin: AppPlugin): React.ComponentType<any> | null => {
+  if (plugin.dashboardWidget) return plugin.dashboardWidget;
+  if (!plugin.loadDashboardWidget) return null;
+  if (!widgetCache.has(plugin.id)) {
+    widgetCache.set(plugin.id, React.lazy(plugin.loadDashboardWidget));
   }
+  return widgetCache.get(plugin.id)!;
+};
 
-  // 3. Fallback a método interno del propio plugin si lo define
-  if (plugin.isEnabled) {
-    return plugin.isEnabled(settings);
+export const hasPluginSettingsComponent = (plugin: AppPlugin): boolean =>
+  Boolean(plugin.settingsComponent || plugin.loadSettingsComponent);
+
+export const getPluginSettingsComponent = (plugin: AppPlugin): React.ComponentType<PluginSettingsProps> | null => {
+  if (plugin.settingsComponent) return plugin.settingsComponent;
+  if (!plugin.loadSettingsComponent) return null;
+  if (!settingsCache.has(plugin.id)) {
+    settingsCache.set(plugin.id, React.lazy(plugin.loadSettingsComponent));
   }
+  return settingsCache.get(plugin.id)!;
+};
 
-  // 4. Por defecto, si el plugin existe y no ha sido desactivado explícitamente, se encuentra activo.
-  return true;
+/**
+ * Returns all action slot components registered by enabled plugins for a given core slot.
+ */
+export const getPluginSlotActions = (
+  slot: PluginActionSlotName,
+  settings: Partial<EmpresaSettings> | null | undefined
+): Array<{ pluginId: string; Component: React.ComponentType<PluginActionSlotProps> }> => {
+  return plugins
+    .filter(plugin => isPluginEnabled(plugin, settings) && plugin.actionSlots?.[slot])
+    .map(plugin => ({
+      pluginId: plugin.id,
+      Component: plugin.actionSlots![slot]!,
+    }));
 };
 
 export default plugins;
