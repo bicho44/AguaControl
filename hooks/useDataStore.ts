@@ -1110,7 +1110,7 @@ const useDataStoreInternal = () => {
         await batch.commit();
     }, [clientes]);
 
-    return {
+    return useMemo(() => ({
         remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
         preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
         proveedores, facturasProveedor, pagosProveedor,
@@ -1129,7 +1129,26 @@ const useDataStoreInternal = () => {
         addEntregaSoplado, updateEntregaSoplado, deleteEntregaSoplado,
         cierresPlanta,
         addLog
-    };
+    }), [
+        remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
+        preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
+        proveedores, facturasProveedor, pagosProveedor,
+        addRemito, updateRemito, deleteRemito, addCliente, updateCliente, deleteCliente, reactivarCliente,
+        addPagoManual, addGasto, addVentaVendedor, updateRegistroPago, updateGasto, deleteRegistroPago, deleteGasto, updateVentaVendedor, deleteVentaVendedor,
+        addUsuario, updateUsuario, addFactura, addPagoToFactura, markFacturaAsSent,
+        addProducto, updateProducto, deleteProducto, reactivarProducto,
+        addServicio, updateServicio, deleteServicio, reactivarServicio,
+        addContrato, updateContrato, deleteContrato, addMultipleClientes, deleteAllClientes,
+        addPlanilla, updatePlanilla, deletePlanilla, addMovimientoStockPlanta, addCierrePlanta, updateEmpresaSettings, updateRutasMasivo,
+        addCausaRecambio, deleteCausaRecambio,
+        addPreforma, updatePreforma, deletePreforma,
+        addMolde, updateMolde, deleteMolde,
+        addInsumoSoplado, updateInsumoSoplado, deleteInsumoSoplado,
+        addProduccionSoplado, updateProduccionSoplado, deleteProduccionSoplado,
+        addEntregaSoplado, updateEntregaSoplado, deleteEntregaSoplado,
+        cierresPlanta,
+        addLog
+    ]);
 };
 
 type DataStoreValue = ReturnType<typeof useDataStoreInternal>;

@@ -28,7 +28,7 @@
 
 .primary {
   background-color: var(--color-brand-600);
-  color: #ffffff;
+  color: var(--color-brand-fg);
 }
 
 .primary:hover:not(:disabled) {
