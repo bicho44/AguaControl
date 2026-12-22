@@ -1,0 +1,83 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background-color: rgba(7, 19, 26, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .overlay {
+    padding: var(--space-4);
+  }
+}
+
+@media (min-width: 768px) {
+  .overlay {
+    padding: var(--space-8);
+  }
+}
+
+.panel {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: none;
+  border-radius: 0;
+  box-shadow: var(--shadow-md);
+  padding: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .panel {
+    min-height: 0;
+    margin: var(--space-6) 0;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+}
+
+.defaultWidth {
+  max-width: 42rem;
+}
+
+.closeButton {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 70;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.closeButton:hover {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.title {
+  margin: 0 0 var(--space-4) 0;
+  padding-right: 2.5rem;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-text);
+}
