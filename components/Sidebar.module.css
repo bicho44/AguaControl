@@ -106,7 +106,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: 6px 8px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background-color: var(--color-surface-muted);
@@ -238,13 +238,17 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .navIcon svg {
   width: 16px;
   height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  display: block;
 }
 
 .footer {

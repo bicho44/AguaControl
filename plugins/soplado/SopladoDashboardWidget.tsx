@@ -55,9 +55,9 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
                 <div className="grid">
                     <AppButton 
                         onClick={() => onAction?.('produccion')}
-                        style={{ height: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: 'var(--pico-border-radius)' }}
+                        style={{ height: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: 'var(--radius-md)' }}
                     >
-                        <svg style={{ width: '32px', height: '32px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg style={{ width: '28px', height: '28px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                         </svg>
                         <span>Cargar Soplado</span>
@@ -65,9 +65,9 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
                     <AppButton 
                         variant="secondary"
                         onClick={() => onAction?.('entrega')}
-                        style={{ height: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: 'var(--pico-border-radius)' }}
+                        style={{ height: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: 'var(--radius-md)' }}
                     >
-                        <svg style={{ width: '32px', height: '32px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg style={{ width: '28px', height: '28px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                         </svg>
                         <span>Registrar Entrega</span>
@@ -77,14 +77,14 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
 
             {/* Stock Alerts */}
             {lowStockPreformas.length > 0 && (
-                <div style={{ backgroundColor: 'rgba(255, 0, 0, 0.1)', border: '1px solid rgba(255, 0, 0, 0.2)', padding: '1rem', borderRadius: 'var(--pico-border-radius)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#d32f2f', marginBottom: '0.5rem' }}>
-                        <svg style={{ width: '20px', height: '20px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-                        <span style={{ fontWeight: 'bold', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Alerta de Stock Crítico</span>
+                <div style={{ backgroundColor: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.25)', padding: '0.875rem', borderRadius: 'var(--radius-md)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#dc2626', marginBottom: '0.375rem' }}>
+                        <svg style={{ width: '18px', height: '18px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                        <span style={{ fontWeight: 'bold', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Alerta de Stock Crítico</span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                         {lowStockPreformas.map(p => (
-                            <p key={p.id} style={{ fontSize: '0.75rem', color: '#b71c1c', margin: 0 }}>
+                            <p key={p.id} style={{ fontSize: '0.75rem', color: '#b91c1c', margin: 0 }}>
                                 <span style={{ fontWeight: 'bold' }}>{p.color} ({p.peso}g)</span>: Quedan solo {p.stockActual} unidades.
                             </p>
                         ))}
@@ -97,12 +97,12 @@ const SopladoDashboardWidget: React.FC<SopladoDashboardWidgetProps> = ({
                 <div style={{ height: '260px', marginTop: '1rem' }}>
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={chartData}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128, 128, 128, 0.1)" />
-                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fill: 'var(--pico-muted-color)'}} />
-                            <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fill: 'var(--pico-muted-color)'}} />
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fill: 'var(--color-text-muted)'}} />
+                            <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fill: 'var(--color-text-muted)'}} />
                             <Tooltip 
-                                contentStyle={{borderRadius: 'var(--pico-border-radius)', border: '1px solid var(--pico-muted-border-color)', backgroundColor: 'var(--pico-card-background-color)'}}
-                                cursor={{fill: 'rgba(0,0,0,0.05)'}}
+                                contentStyle={{borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface)'}}
+                                cursor={{fill: 'rgba(2, 132, 199, 0.06)'}}
                             />
                             <Legend iconType="circle" wrapperStyle={{fontSize: 12, paddingTop: 10}} />
                             <Bar dataKey="Producción" fill="#0ea5e9" radius={[4, 4, 0, 0]} />

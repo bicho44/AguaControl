@@ -1,21 +1,9 @@
-/* Global CSS Fixes for Aguas Puras - Pico.css v2.0 */
+/* Global utility & third-party fixes for AguaControl */
 
-/* Ensure all elements use border-box */
 *, ::before, ::after {
   box-sizing: border-box;
 }
 
-/* Prevent date inputs from being too small to read */
-input[type="date"] {
-  min-width: 130px;
-}
-
-/* Fix for dark mode visibility of date picker icon in some browsers */
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
-}
-
-/* Fix for mobile scrolling and layout */
 html, body {
   height: 100%;
   width: 100%;
@@ -23,152 +11,50 @@ html, body {
   padding: 0;
 }
 
-/* Ensure cards don't cut off content that needs to be visible (like dropdowns) */
+/* Prevent date inputs from collapsing on mobile */
+input[type="date"] {
+  min-width: 130px;
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* Allow dropdowns to overflow cards */
 .card-overflow-visible {
   overflow: visible !important;
 }
 
-/* Custom scrollbar for better UX in dark mode */
+/* Keep Leaflet maps behind modals */
+.leaflet-container {
+  z-index: 1;
+}
+
+/* Subtle custom scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: #1f2937;
-}
-
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: var(--color-border-strong, #b0cfe0);
   border-radius: 4px;
 }
 
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #4b5563;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-/* Fix for Leaflet maps in modals */
-.leaflet-container {
-  z-index: 1;
-}
-
-/* Responsive adjustments for filter bars */
+/* Legacy filter bar responsiveness (used by views pending CSS migration) */
 @media (max-width: 1024px) {
   .filter-bar-responsive {
     display: flex !important;
     flex-wrap: wrap !important;
     gap: 1rem !important;
   }
-  
+
   .filter-item-responsive {
     flex: 1 1 200px !important;
-  }
-}
-
-/* Custom styles for Pico.css components to match the app's look */
-article {
-  margin-bottom: var(--pico-spacing);
-}
-
-.grid {
-  grid-column-gap: var(--pico-spacing);
-}
-
-/* Sidebar and Layout specific styles */
-#root {
-  display: flex;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
-
-aside {
-  width: 260px;
-  height: 100vh;
-  position: sticky;
-  top: 0;
-  overflow-y: auto;
-  border-right: 1px solid var(--pico-muted-border-color);
-  background-color: var(--pico-card-background-color);
-  transition: transform 0.3s ease;
-  z-index: 1000;
-  flex-shrink: 0;
-}
-
-aside nav {
-  padding: var(--pico-spacing);
-}
-
-aside nav ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-aside nav ul li {
-  margin-bottom: 0.5rem;
-}
-
-aside nav ul li a {
-  display: flex;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--pico-border-radius);
-  color: var(--pico-color);
-  text-decoration: none;
-  transition: background-color 0.2s ease;
-}
-
-aside nav ul li a:hover {
-  background-color: var(--pico-secondary-hover-background);
-}
-
-aside nav ul li a.active {
-  background-color: var(--pico-primary-background);
-  color: var(--pico-primary-inverse);
-}
-
-aside nav ul li a svg {
-  margin-right: 0.75rem;
-  width: 20px;
-  height: 20px;
-}
-
-main.container-fluid {
-  flex: 1;
-  padding: var(--pico-spacing);
-  overflow-x: hidden;
-}
-
-/* Mobile Sidebar */
-@media (max-width: 992px) {
-  aside {
-    position: fixed;
-    left: 0;
-    transform: translateX(-100%);
-  }
-  
-  aside.open {
-    transform: translateX(0);
-  }
-  
-  main.container-fluid {
-    margin-left: 0;
-  }
-}
-
-@media (min-width: 993px) {
-  .md\:hidden {
-    display: none !important;
-  }
-  .md\:block {
-    display: block !important;
   }
 }
