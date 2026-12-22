@@ -293,19 +293,23 @@ const LiquidacionAbonosView: React.FC<LiquidacionAbonosViewProps> = ({
           <h2 className={dv.title}>Liquidación mensual de abonos</h2>
           <p className={dv.subtitle}>Cálculo automático de contratos activos y excedentes</p>
         </div>
-        <div className={dv.toolbarGroup}>
-          <Select
-            aria-label="Mes"
-            value={String(selectedMonth)}
-            onChange={e => setSelectedMonth(Number(e.target.value))}
-            options={MONTHS}
-          />
-          <Select
-            aria-label="Año"
-            value={String(selectedYear)}
-            onChange={e => setSelectedYear(Number(e.target.value))}
-            options={years}
-          />
+        <div className={styles.periodSelectors}>
+          <div className={styles.monthSelect}>
+            <Select
+              aria-label="Mes"
+              value={String(selectedMonth)}
+              onChange={e => setSelectedMonth(Number(e.target.value))}
+              options={MONTHS}
+            />
+          </div>
+          <div className={styles.yearSelect}>
+            <Select
+              aria-label="Año"
+              value={String(selectedYear)}
+              onChange={e => setSelectedYear(Number(e.target.value))}
+              options={years}
+            />
+          </div>
         </div>
       </div>
 

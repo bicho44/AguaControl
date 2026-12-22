@@ -284,6 +284,23 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.periodSelectors {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.monthSelect {
+  width: 148px;
+  flex: 0 0 auto;
+}
+
+.yearSelect {
+  width: 96px;
+  flex: 0 0 auto;
+}
+
 .checkbox {
   width: 16px;
   height: 16px;
