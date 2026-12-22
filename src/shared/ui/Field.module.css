@@ -7,23 +7,28 @@
 
 .label {
   font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 
 .control {
   width: 100%;
-  min-height: var(--touch-target);
+  min-height: 38px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+@media (max-width: 767px) {
+  .control {
+    min-height: var(--touch-target);
+    font-size: var(--text-base);
+  }
 }
 
 .control:focus {
