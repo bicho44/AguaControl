@@ -1,23 +1,22 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import {
+  Cog,
+  Receipt,
+  RefreshCw,
+  Puzzle,
+  MapPin,
+  Trash2,
+  Upload,
+  Plus,
+} from 'lucide-react';
 import { EmpresaSettings, Telefono, TipoTelefono, CondicionIVA, CausaRecambio } from '../types';
 import { useNotification } from '../context/NotificationContext';
-import Card from '../components/Card';
-import { TrashIcon } from '../components/icons/TrashIcon';
-import { UploadIcon } from '../components/icons/UploadIcon';
-import { MapIcon } from '../components/icons/MapIcon';
-import { ReplyIcon } from '../components/icons/ReplyIcon';
-import { CogIcon } from '../components/icons/CogIcon';
-import { ReceiptIcon } from '../components/icons/ReceiptIcon';
-import { CubeIcon } from '../components/icons/CubeIcon';
 import MapPickerModal from '../components/MapPickerModal';
-import AppButton from '../components/ui/AppButton';
-import AppInput from '../components/ui/AppInput';
-import AppSelect from '../components/ui/AppSelect';
+import { Button, Card, Input, Select } from '../src/shared/ui';
+import dv from '../src/shared/ui/DataView.module.css';
+import styles from './SettingsView.module.css';
 import plugins, { getPluginSettingsComponent, hasPluginSettingsComponent, isPluginEnabled } from '../plugins';
 import { updatePluginConfig } from '../src/core/plugins/config';
-
-// Force sync
 
 interface SettingsViewProps {
   settings: EmpresaSettings;
@@ -38,24 +37,27 @@ const formatCuit = (value: string = '') => {
 
 const unformatCuit = (value: string = '') => value.replace(/\D/g, '');
 
-const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, causasRecambio, addCausaRecambio, deleteCausaRecambio }) => {
+const SettingsView: React.FC<SettingsViewProps> = ({
+  settings,
+  updateSettings,
+  causasRecambio,
+  addCausaRecambio,
+  deleteCausaRecambio,
+}) => {
   const [activeTab, setActiveTab] = useState<'general' | 'afip' | 'recambios' | 'plugins'>('general');
   const [formData, setFormData] = useState<EmpresaSettings>(settings);
   const [isMapOpen, setIsMapOpen] = useState(false);
-  const [shareLink, setShareLink] = useState('');
   const [newCausa, setNewCausa] = useState({ nombre: '', esPerdidaStock: false });
   const { showNotification } = useNotification();
 
-  useEffect(() => {
-      const config = localStorage.getItem('firebase_config');
-      if (config) setShareLink(`${window.location.origin}/?config=${btoa(config)}`);
-  }, []);
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: name === 'cuit' ? unformatCuit(value) : (name === 'iibb' ? value.replace(/\D/g, '') : value) }));
+    setFormData(prev => ({
+      ...prev,
+      [name]: name === 'cuit' ? unformatCuit(value) : name === 'iibb' ? value.replace(/\D/g, '') : value,
+    }));
   };
-  
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -66,11 +68,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
-          
-          // Max dimensions
           const MAX_WIDTH = 250;
           const MAX_HEIGHT = 250;
-          
+
           if (width > height) {
             if (width > MAX_WIDTH) {
               height *= MAX_WIDTH / width;
@@ -82,12 +82,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
               height = MAX_HEIGHT;
             }
           }
-          
+
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0, width, height);
-          
+
           const dataUrl = canvas.toDataURL('image/png');
           setFormData(prev => ({ ...prev, logo: dataUrl }));
         };
@@ -101,36 +101,35 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
     const newTels = [...(formData.telefonos || [])];
     newTels[i] = { ...newTels[i], [f]: v };
     setFormData(prev => ({ ...prev, telefonos: newTels }));
-  }
+  };
 
   const handleEmailChange = (i: number, v: string) => {
     const newEmails = [...(formData.emails || [])];
     newEmails[i] = v;
     setFormData(prev => ({ ...prev, emails: newEmails }));
-  }
+  };
 
-  // --- Lógica AFIP ---
   const handleAfipChange = (field: string, value: any) => {
-      setFormData(prev => ({
-          ...prev,
-          afipConfig: {
-              ...prev.afipConfig,
-              enabled: prev.afipConfig?.enabled ?? false, // asegurar booleano
-              [field]: value
-          }
-      }));
+    setFormData(prev => ({
+      ...prev,
+      afipConfig: {
+        ...prev.afipConfig,
+        enabled: prev.afipConfig?.enabled ?? false,
+        [field]: value,
+      },
+    }));
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, field: 'cert' | 'key') => {
-      if (e.target.files && e.target.files[0]) {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-              const content = ev.target?.result as string;
-              handleAfipChange(field, content);
-              showNotification(`Archivo ${field === 'cert' ? 'Certificado' : 'Llave'} cargado.`, 'success');
-          };
-          reader.readAsText(e.target.files[0]);
-      }
+    if (e.target.files && e.target.files[0]) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const content = ev.target?.result as string;
+        handleAfipChange(field, content);
+        showNotification(`Archivo ${field === 'cert' ? 'Certificado' : 'Llave'} cargado.`, 'success');
+      };
+      reader.readAsText(e.target.files[0]);
+    }
   };
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -162,28 +161,31 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
     showNotification('Causa de recambio agregada.', 'success');
   };
 
-  const tabs = [
-    { id: 'general', label: 'General', icon: <CogIcon className="w-4 h-4" /> },
-    { id: 'afip', label: 'AFIP', icon: <ReceiptIcon className="w-4 h-4" /> },
-    { id: 'recambios', label: 'Recambios', icon: <ReplyIcon className="w-4 h-4" /> },
-    { id: 'plugins', label: 'Plugins', icon: <CubeIcon className="w-4 h-4" /> },
+  const tabs: Array<{ id: 'general' | 'afip' | 'recambios' | 'plugins'; label: string; icon: React.ReactNode }> = [
+    { id: 'general', label: 'General', icon: <Cog size={14} /> },
+    { id: 'afip', label: 'AFIP', icon: <Receipt size={14} /> },
+    { id: 'recambios', label: 'Recambios', icon: <RefreshCw size={14} /> },
+    { id: 'plugins', label: 'Plugins', icon: <Puzzle size={14} /> },
   ];
 
   return (
-    <div className="space-y-6 pt-12 md:pt-0 pb-12">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <h1 className="text-3xl font-black text-gray-800 dark:text-white uppercase tracking-tighter italic">Configuración</h1>
-        
-        <div className="flex bg-white dark:bg-gray-800 p-1 rounded-xl shadow-sm border dark:border-gray-700">
+    <div className={dv.container}>
+      <div className={dv.headerRow}>
+        <div>
+          <h1 className={dv.title}>Configuración</h1>
+          <p className={dv.subtitle}>Datos de la empresa, facturación electrónica, recambios y módulos</p>
+        </div>
+
+        <div className={dv.segmented} role="tablist" aria-label="Secciones de configuración">
           {tabs.map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-tighter transition-all ${
-                activeTab === tab.id 
-                ? 'bg-primary-600 text-white shadow-md' 
-                : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`${dv.segButton} ${activeTab === tab.id ? dv.segButtonActive : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
               {tab.icon}
               {tab.label}
@@ -192,287 +194,354 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, updateSettings, c
         </div>
       </div>
 
-      <div className="space-y-6">
-        {activeTab === 'general' && (
-          <div className="space-y-6 animate-fade-in">
-            <Card title="Identidad Visual y Ubicación">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="flex flex-col items-center p-4 bg-gray-50 dark:bg-gray-900/40 rounded-2xl border dark:border-gray-700">
-                        <div className="w-32 h-32 mb-4 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center overflow-hidden border-4 border-white dark:border-gray-600 shadow-md">
-                            {formData.logo ? <img src={formData.logo} className="w-full h-full object-contain" alt="Logo" /> : <span className="text-xs text-gray-400">SIN LOGO</span>}
-                        </div>
-                        <label className="cursor-pointer inline-flex items-center justify-center rounded-xl font-bold transition-all px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 border border-gray-300 dark:border-gray-600">
-                            Subir Logo
-                            <input type="file" className="hidden" accept="image/*" onChange={handleLogoChange} />
-                        </label>
-                    </div>
-                    <div className="md:col-span-2 space-y-4">
-                        <AppInput label="Razón Social / Nombre Legal" name="nombre" value={formData.nombre || ''} onChange={handleChange} required />
-                        <AppInput label="Nombre de Fantasía" name="nombreFantasia" value={formData.nombreFantasia || ''} onChange={handleChange} />
-                        <div className="relative">
-                            <AppInput label="Dirección Fábrica / Depósito" name="direccion" value={formData.direccion || ''} onChange={handleChange} />
-                            <button type="button" onClick={() => setIsMapOpen(true)} className={`absolute right-2 top-8 p-1 rounded ${formData.lat ? 'text-green-500' : 'text-gray-400'}`}><MapIcon className="w-6 h-6"/></button>
-                        </div>
-                    </div>
+      {activeTab === 'general' && (
+        <div className={styles.stack}>
+          <Card title="Identidad visual y ubicación">
+            <div className={styles.identityGrid}>
+              <div className={styles.logoBox}>
+                <div className={styles.logoFrame}>
+                  {formData.logo ? (
+                    <img src={formData.logo} className={styles.logoImg} alt="Logo de la empresa" />
+                  ) : (
+                    <span className={styles.logoPlaceholder}>Sin logo</span>
+                  )}
                 </div>
-            </Card>
+                <label className={styles.fileButton}>
+                  <Upload size={14} />
+                  Subir logo
+                  <input type="file" className={styles.hiddenInput} accept="image/*" onChange={handleLogoChange} />
+                </label>
+              </div>
 
-            <Card title="Datos Fiscales">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                     <AppInput label="CUIT" name="cuit" value={formatCuit(formData.cuit)} onChange={handleChange} />
-                     <AppSelect label="Condición IVA" name="condicionIVA" value={formData.condicionIVA || ''} onChange={handleChange} options={[{value: '', label: 'Seleccionar...'}, ...Object.values(CondicionIVA).map(v => ({value: v, label: v}))]} />
-                     <AppInput label="Ingresos Brutos" name="iibb" value={formData.iibb || ''} onChange={handleChange} />
+              <div className={styles.stack}>
+                <Input label="Razón Social / Nombre Legal" name="nombre" value={formData.nombre || ''} onChange={handleChange} required />
+                <Input label="Nombre de Fantasía" name="nombreFantasia" value={formData.nombreFantasia || ''} onChange={handleChange} />
+                <div className={styles.addressRow}>
+                  <Input label="Dirección Fábrica / Depósito" name="direccion" value={formData.direccion || ''} onChange={handleChange} />
+                  <Button
+                    type="button"
+                    variant={formData.lat ? 'primary' : 'secondary'}
+                    onClick={() => setIsMapOpen(true)}
+                    title="Ubicar en mapa"
+                    aria-label="Ubicar dirección en mapa"
+                  >
+                    <MapPin size={16} />
+                  </Button>
                 </div>
-            </Card>
-
-            <Card title="Contacto y Canales">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-3">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Teléfonos de la Empresa</p>
-                        {(formData.telefonos || []).map((tel, i) => (
-                            <div key={i} className="flex gap-2">
-                                <div className="w-1/3"><AppSelect value={tel.tipo} onChange={(e) => handleTelefonoChange(i, 'tipo', e.target.value)} options={Object.values(TipoTelefono).map(t => ({value: t, label: t}))} /></div>
-                                <AppInput value={tel.numero} onChange={(e) => handleTelefonoChange(i, 'numero', e.target.value)} className="flex-1" />
-                                <AppButton variant="danger" size="sm" onClick={() => setFormData({...formData, telefonos: formData.telefonos?.filter((_, idx)=>idx!==i)})} className="!p-2"><TrashIcon/></AppButton>
-                            </div>
-                        ))}
-                        <AppButton variant="secondary" size="sm" onClick={() => setFormData({...formData, telefonos: [...(formData.telefonos || []), {tipo: TipoTelefono.CEL, numero: ''}]})} className="w-full border-dashed border-2">+ Agregar Teléfono</AppButton>
-                    </div>
-                    <div className="space-y-3">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Correos Electrónicos</p>
-                        {(formData.emails || []).map((email, i) => (
-                            <div key={i} className="flex gap-2">
-                                <AppInput value={email} onChange={(e) => handleEmailChange(i, e.target.value)} className="flex-1" />
-                                <AppButton variant="danger" size="sm" onClick={() => setFormData({...formData, emails: formData.emails?.filter((_, idx)=>idx!==i)})} className="!p-2"><TrashIcon/></AppButton>
-                            </div>
-                        ))}
-                        <AppButton variant="secondary" size="sm" onClick={() => setFormData({...formData, emails: [...(formData.emails || []), '']})} className="w-full border-dashed border-2">+ Agregar Email</AppButton>
-                    </div>
-                </div>
-            </Card>
-
-            <Card title="Datos para Factura y Pagos">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <AppInput label="Banco" name="banco" value={formData.banco || ''} onChange={handleChange} />
-                    <AppInput label="CBU / CVU" name="cbu" value={formData.cbu || ''} onChange={handleChange} />
-                    <AppInput label="Alias" name="alias" value={formData.alias || ''} onChange={handleChange} />
-                    <div className="md:col-span-3">
-                        <label className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest ml-1 mb-1 block">Pie de Página de Factura (Términos, horarios, etc.)</label>
-                        <textarea name="observacionesFactura" value={formData.observacionesFactura || ''} onChange={handleChange} rows={3} className="w-full p-3.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-700/50 dark:text-white outline-none focus:ring-2 focus:ring-primary-500 transition-all" />
-                    </div>
-                </div>
-            </Card>
-          </div>
-        )}
-
-        {activeTab === 'afip' && (
-          <div className="animate-fade-in">
-            <Card title="Integración AFIP (Facturación y Padrón)">
-                <div className="space-y-4">
-                    <div className="flex items-center gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800">
-                        <input 
-                            type="checkbox" 
-                            id="afipEnabled"
-                            checked={formData.afipConfig?.enabled || false}
-                            onChange={(e) => handleAfipChange('enabled', e.target.checked)}
-                            className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
-                        />
-                        <div className="flex-1">
-                            <label htmlFor="afipEnabled" className="font-bold text-gray-800 dark:text-gray-200 cursor-pointer">Habilitar conexión con AFIP</label>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Permite consultar padrón A13 y preparar facturación electrónica.</p>
-                        </div>
-                    </div>
-
-                    {formData.afipConfig?.enabled && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in">
-                            <div className="md:col-span-2">
-                                <AppInput 
-                                    label="URL del Backend / API (Middleware)" 
-                                    value={formData.afipConfig?.apiUrl || ''} 
-                                    onChange={(e) => handleAfipChange('apiUrl', e.target.value)} 
-                                    placeholder="Ej: https://tu-app.vercel.app/api/afip o https://api.proveedor.com"
-                                />
-                                <p className="text-[10px] text-gray-400 mt-1 ml-1">Si usas Vercel Functions, suele ser <code>/api/afip</code>.</p>
-                            </div>
-
-                            <div className="p-4 border border-dashed border-gray-300 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-800/50">
-                                <div className="flex justify-between items-center mb-2">
-                                    <span className="text-xs font-bold uppercase text-gray-500">Certificado (.crt)</span>
-                                    {formData.afipConfig?.cert && <span className="text-[10px] text-green-600 font-bold bg-green-100 px-2 py-0.5 rounded">CARGADO</span>}
-                                </div>
-                                <label className="cursor-pointer block">
-                                    <div className="flex items-center justify-center gap-2 p-3 bg-white dark:bg-gray-700 rounded-lg border hover:border-primary-500 transition-colors">
-                                        <UploadIcon /> <span className="text-xs font-bold">Subir archivo .CRT</span>
-                                    </div>
-                                    <input type="file" accept=".crt,.pem" className="hidden" onChange={(e) => handleFileUpload(e, 'cert')} />
-                                </label>
-                                <textarea 
-                                    value={formData.afipConfig?.cert || ''}
-                                    onChange={(e) => handleAfipChange('cert', e.target.value)}
-                                    className="w-full mt-2 h-20 p-2 text-[10px] font-mono bg-gray-100 dark:bg-gray-900 border-none rounded resize-none focus:ring-0"
-                                    placeholder="-----BEGIN CERTIFICATE-----..."
-                                />
-                            </div>
-
-                            <div className="p-4 border border-dashed border-gray-300 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-800/50">
-                                <div className="flex justify-between items-center mb-2">
-                                    <span className="text-xs font-bold uppercase text-gray-500">Llave Privada (.key)</span>
-                                    {formData.afipConfig?.key && <span className="text-[10px] text-green-600 font-bold bg-green-100 px-2 py-0.5 rounded">CARGADO</span>}
-                                </div>
-                                <label className="cursor-pointer block">
-                                    <div className="flex items-center justify-center gap-2 p-3 bg-white dark:bg-gray-700 rounded-lg border hover:border-primary-500 transition-colors">
-                                        <UploadIcon /> <span className="text-xs font-bold">Subir archivo .KEY</span>
-                                    </div>
-                                    <input type="file" accept=".key" className="hidden" onChange={(e) => handleFileUpload(e, 'key')} />
-                                </label>
-                                <textarea 
-                                    value={formData.afipConfig?.key || ''}
-                                    onChange={(e) => handleAfipChange('key', e.target.value)}
-                                    className="w-full mt-2 h-20 p-2 text-[10px] font-mono bg-gray-100 dark:bg-gray-900 border-none rounded resize-none focus:ring-0 password-mask"
-                                    placeholder="-----BEGIN PRIVATE KEY-----..."
-                                />
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </Card>
-          </div>
-        )}
-
-        {activeTab === 'recambios' && (
-          <div className="animate-fade-in">
-            <Card title="Gestión de Recambios">
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-[2fr,1fr,auto] gap-4 items-end bg-gray-50 dark:bg-gray-900/30 p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
-                        <AppInput 
-                            label="Nueva Causa (ej: Envase Roto)" 
-                            value={newCausa.nombre} 
-                            onChange={(e) => setNewCausa({...newCausa, nombre: e.target.value})} 
-                        />
-                        <div className="flex items-center gap-2 pb-3">
-                            <input 
-                                type="checkbox" 
-                                id="esPerdida"
-                                checked={newCausa.esPerdidaStock} 
-                                onChange={(e) => setNewCausa({...newCausa, esPerdidaStock: e.target.checked})}
-                                className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                            />
-                            <label htmlFor="esPerdida" className="text-sm font-medium text-gray-700 dark:text-gray-300">¿Es Pérdida de Stock?</label>
-                        </div>
-                        <AppButton type="button" onClick={handleAddCausa} variant="primary">Agregar Causa</AppButton>
-                    </div>
-
-                    <div className="space-y-2">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">Causas Configuradas</p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {causasRecambio.map((causa) => (
-                                <div key={causa.id} className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-2xl shadow-sm">
-                                    <div>
-                                        <p className="font-bold text-gray-800 dark:text-white">{causa.nombre}</p>
-                                        <p className="text-xs text-gray-500">
-                                            {causa.esPerdidaStock ? '⚠️ Descuenta stock (Pérdida)' : '✅ Recuperable (Solo líquido)'}
-                                        </p>
-                                    </div>
-                                    <AppButton 
-                                        variant="danger" 
-                                        size="sm" 
-                                        onClick={() => deleteCausaRecambio(causa.id)} 
-                                        className="!p-2"
-                                        type="button"
-                                    >
-                                        <TrashIcon className="w-5 h-5"/>
-                                    </AppButton>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </Card>
-          </div>
-        )}
-
-        {activeTab === 'plugins' && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="bg-blue-50 dark:bg-blue-900/15 p-4 rounded-2xl border border-blue-100 dark:border-blue-900/35 text-xs text-blue-700 dark:text-blue-300">
-              <span className="font-bold uppercase tracking-wider block mb-1">Centro de Control de Plugins</span>
-              Aquí puedes ver y gestionar de forma independiente todos los accesorios o mini-aplicaciones instaladas en la plataforma. Activar o desactivar un plugin cambiará instantáneamente la disponibilidad de sus opciones de menú, Widgets de dashboard y automatizaciones sin alterar tus datos de base de datos.
+              </div>
             </div>
+          </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {plugins.map(plugin => {
-                const isEnabled = isPluginEnabled(plugin, formData);
-                const SettingsComp = isEnabled && hasPluginSettingsComponent(plugin)
-                  ? getPluginSettingsComponent(plugin)
-                  : null;
-                return (
-                  <div key={plugin.id} className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-md flex flex-col justify-between hover:shadow-xl transition-all h-full">
-                    <div>
-                      <div className="flex items-center justify-between gap-4 mb-4">
-                        <div className="flex items-center gap-3">
-                          <div className={`p-3 rounded-xl ${isEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
-                            {plugin.icon}
-                          </div>
-                          <div>
-                            <h3 className="text-base font-bold text-gray-800 dark:text-white">{plugin.name}</h3>
-                            <p className="text-[10px] text-gray-400 font-mono">ID: {plugin.id}</p>
-                          </div>
-                        </div>
+          <Card title="Datos fiscales">
+            <div className={dv.grid3}>
+              <Input label="CUIT" name="cuit" value={formatCuit(formData.cuit)} onChange={handleChange} />
+              <Select
+                label="Condición IVA"
+                name="condicionIVA"
+                value={formData.condicionIVA || ''}
+                onChange={handleChange}
+                options={[{ value: '', label: 'Seleccionar...' }, ...Object.values(CondicionIVA).map(v => ({ value: v, label: v }))]}
+              />
+              <Input label="Ingresos Brutos" name="iibb" value={formData.iibb || ''} onChange={handleChange} />
+            </div>
+          </Card>
 
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePlugin(plugin.id)}
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-                            isEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              isEnabled ? 'translate-x-6' : 'translate-x-1'
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mb-4 bg-gray-50 dark:bg-gray-900/30 p-3 rounded-xl border border-gray-100/50 dark:border-gray-800/50">
-                        {plugin.description || 'Mini-aplicación adicional para expandir la funcionalidad operativa actual.'}
-                      </div>
-                    </div>
-
-                    {isEnabled && SettingsComp && (
-                      <div className="mt-2 pt-4 border-t border-gray-100 dark:border-gray-700/80">
-                        <p className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3">Parámetros del Módulo</p>
-                        <React.Suspense fallback={<div className="text-xs text-gray-400 py-2">Cargando configuración...</div>}>
-                          <SettingsComp 
-                            settings={formData} 
-                            updateSettings={(newSettings) => {
-                              setFormData(newSettings);
-                              updateSettings(newSettings);
-                            }} 
-                          />
-                        </React.Suspense>
-                      </div>
-                    )}
+          <Card title="Contacto y canales">
+            <div className={dv.grid2}>
+              <div className={styles.listCol}>
+                <p className={styles.sectionLabel}>Teléfonos de la empresa</p>
+                {(formData.telefonos || []).map((tel, i) => (
+                  <div key={i} className={styles.telRow}>
+                    <Select
+                      value={tel.tipo}
+                      onChange={(e) => handleTelefonoChange(i, 'tipo', e.target.value)}
+                      options={Object.values(TipoTelefono).map(t => ({ value: t, label: t }))}
+                    />
+                    <Input value={tel.numero} onChange={(e) => handleTelefonoChange(i, 'numero', e.target.value)} />
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label="Eliminar teléfono"
+                      onClick={() => setFormData({ ...formData, telefonos: formData.telefonos?.filter((_, idx) => idx !== i) })}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
                   </div>
-                );
-              })}
+                ))}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setFormData({ ...formData, telefonos: [...(formData.telefonos || []), { tipo: TipoTelefono.CEL, numero: '' }] })}
+                >
+                  <Plus size={14} /> Agregar teléfono
+                </Button>
+              </div>
+
+              <div className={styles.listCol}>
+                <p className={styles.sectionLabel}>Correos electrónicos</p>
+                {(formData.emails || []).map((email, i) => (
+                  <div key={i} className={styles.emailRow}>
+                    <Input value={email} onChange={(e) => handleEmailChange(i, e.target.value)} />
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label="Eliminar correo"
+                      onClick={() => setFormData({ ...formData, emails: formData.emails?.filter((_, idx) => idx !== i) })}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setFormData({ ...formData, emails: [...(formData.emails || []), ''] })}
+                >
+                  <Plus size={14} /> Agregar email
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card title="Datos para factura y pagos">
+            <div className={dv.grid3}>
+              <Input label="Banco" name="banco" value={formData.banco || ''} onChange={handleChange} />
+              <Input label="CBU / CVU" name="cbu" value={formData.cbu || ''} onChange={handleChange} />
+              <Input label="Alias" name="alias" value={formData.alias || ''} onChange={handleChange} />
+            </div>
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <label htmlFor="observacionesFactura" className={styles.sectionLabel} style={{ display: 'block', marginBottom: 6 }}>
+                Pie de página de factura (términos, horarios, etc.)
+              </label>
+              <textarea
+                id="observacionesFactura"
+                name="observacionesFactura"
+                value={formData.observacionesFactura || ''}
+                onChange={handleChange}
+                rows={3}
+                className={dv.textarea}
+                style={{ minHeight: '5rem', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-sm)' }}
+              />
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'afip' && (
+        <Card title="Integración AFIP (Facturación y Padrón)">
+          <div className={styles.stack}>
+            <div className={styles.afipToggle}>
+              <input
+                type="checkbox"
+                id="afipEnabled"
+                checked={formData.afipConfig?.enabled || false}
+                onChange={(e) => handleAfipChange('enabled', e.target.checked)}
+                className={styles.checkbox}
+              />
+              <div>
+                <label htmlFor="afipEnabled" className={styles.afipToggleTitle}>
+                  Habilitar conexión con AFIP
+                </label>
+                <p className={styles.afipToggleDesc}>
+                  Permite consultar padrón A13 y preparar facturación electrónica.
+                </p>
+              </div>
             </div>
 
-            {plugins.length === 0 && (
-              <div className="p-12 text-center bg-white dark:bg-gray-800 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-700">
-                <CubeIcon className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500 font-bold uppercase tracking-tighter">No hay plugins detectados en el sistema</p>
+            {formData.afipConfig?.enabled && (
+              <div className={styles.stack}>
+                <Input
+                  label="URL del Backend / API (Middleware)"
+                  value={formData.afipConfig?.apiUrl || ''}
+                  onChange={(e) => handleAfipChange('apiUrl', e.target.value)}
+                  placeholder="Ej: https://tu-app.vercel.app/api/afip"
+                  helperText="Si usás Vercel Functions, suele ser /api/afip."
+                />
+
+                <div className={dv.grid2}>
+                  <div className={styles.dropBox}>
+                    <div className={styles.dropHeader}>
+                      <span className={styles.sectionLabel}>Certificado (.crt)</span>
+                      {formData.afipConfig?.cert && <span className={`${dv.badge} ${dv.badgeSuccess}`}>Cargado</span>}
+                    </div>
+                    <label className={styles.fileButton}>
+                      <Upload size={14} /> Subir archivo .CRT
+                      <input type="file" accept=".crt,.pem" className={styles.hiddenInput} onChange={(e) => handleFileUpload(e, 'cert')} />
+                    </label>
+                    <textarea
+                      value={formData.afipConfig?.cert || ''}
+                      onChange={(e) => handleAfipChange('cert', e.target.value)}
+                      className={styles.certTextarea}
+                      placeholder="-----BEGIN CERTIFICATE-----..."
+                    />
+                  </div>
+
+                  <div className={styles.dropBox}>
+                    <div className={styles.dropHeader}>
+                      <span className={styles.sectionLabel}>Llave privada (.key)</span>
+                      {formData.afipConfig?.key && <span className={`${dv.badge} ${dv.badgeSuccess}`}>Cargado</span>}
+                    </div>
+                    <label className={styles.fileButton}>
+                      <Upload size={14} /> Subir archivo .KEY
+                      <input type="file" accept=".key" className={styles.hiddenInput} onChange={(e) => handleFileUpload(e, 'key')} />
+                    </label>
+                    <textarea
+                      value={formData.afipConfig?.key || ''}
+                      onChange={(e) => handleAfipChange('key', e.target.value)}
+                      className={styles.certTextarea}
+                      placeholder="-----BEGIN PRIVATE KEY-----..."
+                    />
+                  </div>
+                </div>
               </div>
             )}
           </div>
-        )}
+        </Card>
+      )}
 
-        <div className="flex justify-end sticky bottom-4 z-10">
-          <AppButton onClick={() => handleSubmit()} size="lg" className="shadow-2xl px-12">Guardar Todo</AppButton>
+      {activeTab === 'recambios' && (
+        <Card title="Gestión de recambios">
+          <div className={styles.stack}>
+            <div className={styles.causaForm}>
+              <Input
+                label="Nueva causa (ej: Envase roto)"
+                value={newCausa.nombre}
+                onChange={(e) => setNewCausa({ ...newCausa, nombre: e.target.value })}
+              />
+              <label className={dv.checkRow} style={{ paddingBottom: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={newCausa.esPerdidaStock}
+                  onChange={(e) => setNewCausa({ ...newCausa, esPerdidaStock: e.target.checked })}
+                  className={styles.checkbox}
+                />
+                ¿Es pérdida de stock?
+              </label>
+              <Button type="button" onClick={handleAddCausa} variant="primary">
+                <Plus size={14} /> Agregar causa
+              </Button>
+            </div>
+
+            <div className={styles.listCol}>
+              <p className={styles.sectionLabel}>Causas configuradas</p>
+              <div className={dv.grid2}>
+                {causasRecambio.map((causa) => (
+                  <div key={causa.id} className={styles.causaItem}>
+                    <div>
+                      <p className={styles.causaName}>{causa.nombre}</p>
+                      <p className={styles.causaMeta}>
+                        {causa.esPerdidaStock ? 'Descuenta stock (pérdida)' : 'Recuperable (solo líquido)'}
+                      </p>
+                    </div>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label={`Eliminar ${causa.nombre}`}
+                      onClick={() => deleteCausaRecambio(causa.id)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {activeTab === 'plugins' && (
+        <div className={styles.stack}>
+          <div className={`${dv.banner} ${dv.bannerInfo}`}>
+            <div>
+              <strong>Centro de control de plugins</strong>
+              <p style={{ margin: '2px 0 0' }}>
+                Activá o desactivá módulos de forma independiente. Esto actualiza menús, widgets y automatizaciones sin alterar tus datos.
+              </p>
+            </div>
+          </div>
+
+          <div className={dv.grid2}>
+            {plugins.map(plugin => {
+              const isEnabled = isPluginEnabled(plugin, formData);
+              const SettingsComp = isEnabled && hasPluginSettingsComponent(plugin)
+                ? getPluginSettingsComponent(plugin)
+                : null;
+
+              return (
+                <Card key={plugin.id}>
+                  <div className={styles.pluginHeader}>
+                    <div className={styles.pluginTitleRow}>
+                      <div className={`${styles.pluginIcon} ${isEnabled ? styles.pluginIconActive : ''}`}>
+                        {plugin.icon}
+                      </div>
+                      <div>
+                        <h3 className={styles.pluginName}>{plugin.name}</h3>
+                        <p className={styles.pluginId}>ID: {plugin.id}</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isEnabled}
+                      aria-label={`Alternar ${plugin.name}`}
+                      onClick={() => handleTogglePlugin(plugin.id)}
+                      className={`${styles.switch} ${isEnabled ? styles.switchActive : ''}`}
+                    >
+                      <span className={styles.switchKnob} />
+                    </button>
+                  </div>
+
+                  <p className={styles.pluginDesc}>
+                    {plugin.description || 'Mini-aplicación adicional para expandir la funcionalidad operativa actual.'}
+                  </p>
+
+                  {isEnabled && SettingsComp && (
+                    <div className={styles.pluginSettings}>
+                      <p className={styles.sectionLabel} style={{ marginBottom: 8 }}>Parámetros del módulo</p>
+                      <React.Suspense fallback={<div className={dv.mutedCell}>Cargando configuración...</div>}>
+                        <SettingsComp
+                          settings={formData}
+                          updateSettings={(newSettings) => {
+                            setFormData(newSettings);
+                            updateSettings(newSettings);
+                          }}
+                        />
+                      </React.Suspense>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+
+          {plugins.length === 0 && (
+            <div className={dv.empty}>
+              <Puzzle size={32} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
+              <p>No hay plugins detectados en el sistema.</p>
+            </div>
+          )}
         </div>
+      )}
+
+      <div className={styles.saveBar}>
+        <Button onClick={() => handleSubmit()} size="lg">
+          Guardar todo
+        </Button>
       </div>
 
       {isMapOpen && (
-          <MapPickerModal title="Configurar Ubicación Central" initialLat={formData.lat} initialLng={formData.lng} initialAddress={formData.direccion || ''} onConfirm={(lat, lng, address) => {setFormData({...formData, lat, lng, direccion: address}); setIsMapOpen(false);}} onClose={() => setIsMapOpen(false)} />
+        <MapPickerModal
+          title="Configurar Ubicación Central"
+          initialLat={formData.lat}
+          initialLng={formData.lng}
+          initialAddress={formData.direccion || ''}
+          onConfirm={(lat, lng, address) => {
+            setFormData({ ...formData, lat, lng, direccion: address });
+            setIsMapOpen(false);
+          }}
+          onClose={() => setIsMapOpen(false)}
+        />
       )}
     </div>
   );
