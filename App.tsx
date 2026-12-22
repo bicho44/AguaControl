@@ -12,6 +12,7 @@ import Notification from './components/Notification';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { app as firebaseApp } from './firebase/config';
 import { getPathFromView, getViewFromPath } from './src/core/router/routes';
+import { BottomNav } from './src/shared/ui/BottomNav';
 
 const DashboardView = lazy(() => import('./views/DashboardView'));
 const RemitosView = lazy(() => import('./views/RemitosView'));
@@ -423,11 +424,16 @@ function AppContent() {
 
   return (
     <div className="flex bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 h-screen w-full overflow-hidden">
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
+
       {/* Backdrop para cerrar el menú en móviles */}
       {isSidebarOpen && (
         <div 
           className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm transition-opacity"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
@@ -444,26 +450,36 @@ function AppContent() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
         <header className="p-4 sm:p-6 lg:p-8 pb-0 flex justify-between items-center">
             <button 
+                type="button"
                 onClick={() => setSidebarOpen(!isSidebarOpen)} 
-                className="md:hidden p-2 bg-white dark:bg-gray-800 shadow-sm rounded-md border dark:border-gray-700"
+                aria-label={isSidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
+                aria-expanded={isSidebarOpen}
+                className="md:hidden p-2 bg-white dark:bg-gray-800 shadow-sm rounded-md border dark:border-gray-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
             >
-                <svg className="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7" />
                 </svg>
             </button>
             <button 
+                type="button"
                 onClick={logout} 
-                className="ml-auto px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700"
+                className="ml-auto px-4 py-2 min-h-[44px] bg-red-600 text-white rounded-md text-sm hover:bg-red-700"
             >
                 Cerrar Sesión
             </button>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 mobile-safe-main">
           <Suspense fallback={<ViewLoadingFallback />}>
             {renderView()}
           </Suspense>
         </main>
       </div>
+
+      <BottomNav
+        currentView={currentView}
+        currentUser={user}
+        onOpenMenu={() => setSidebarOpen(true)}
+      />
     </div>
   );
 }

@@ -1,0 +1,20 @@
+{
+  "name": "AguaControl — Gestión de Reparto",
+  "short_name": "AguaControl",
+  "description": "Sistema de gestión de reparto de agua, remitos, stock y cuentas corrientes.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
