@@ -1,16 +1,11 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Plus, Pencil, Archive, RotateCcw } from 'lucide-react';
 import { Producto, TipoProducto, EstadoProducto } from '../types';
-import Card from '../components/Card';
+import { Button, Card, Input, Select } from '../src/shared/ui';
+import { formatCurrency } from '../src/shared/utils';
 import Modal from '../components/Modal';
-import { PencilIcon } from '../components/icons/PencilIcon';
-import { TrashIcon } from '../components/icons/TrashIcon';
 import { useNotification } from '../context/NotificationContext';
-import { ReplyIcon } from '../components/icons/ReplyIcon';
-import AppButton from '../components/ui/AppButton';
-import AppInput from '../components/ui/AppInput';
-import AppSelect from '../components/ui/AppSelect';
-
-// Force sync
+import styles from './ProductosView.module.css';
 
 interface ProductosViewProps {
   productos: Producto[];
@@ -29,14 +24,25 @@ const ProductoForm: React.FC<{
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    const isNum = name === 'litros' || name === 'precio' || name === 'precioReventa' || name === 'stockPlanta' || name === 'stockEnvases';
-    setFormData(prev => ({ ...prev, [name]: isNum ? (value === '' ? undefined : Number(value)) : value }));
+    const isNum =
+      name === 'litros' ||
+      name === 'precio' ||
+      name === 'precioReventa' ||
+      name === 'stockPlanta' ||
+      name === 'stockEnvases';
+    setFormData((prev) => ({
+      ...prev,
+      [name]: isNum ? (value === '' ? undefined : Number(value)) : value,
+    }));
   };
 
-  const handleSubmit = useCallback((e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    onSave(formData as Producto);
-  }, [formData, onSave]);
+  const handleSubmit = useCallback(
+    (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
+      onSave(formData as Producto);
+    },
+    [formData, onSave]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -50,47 +56,131 @@ const ProductoForm: React.FC<{
   }, [handleSubmit]);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tighter pr-12">Ficha de Producto</h2>
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
-                <AppInput label="Nombre del Producto" name="nombre" value={formData.nombre || ''} onChange={handleChange} required />
-            </div>
-            <AppInput label="Abreviatura (Gráficos)" name="abreviatura" value={formData.abreviatura || ''} onChange={handleChange} placeholder="Ej: B20L" />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-            <AppSelect label="Tipo" name="tipo" value={formData.tipo || ''} onChange={handleChange} options={Object.values(TipoProducto).map(t=>({value:t, label:t}))} required />
-            <AppInput label="Capacidad (Litros)" type="number" name="litros" value={formData.litros ?? ''} onChange={handleChange} required />
-        </div>
-        <Card title="Precios Sugeridos">
-            <div className="grid grid-cols-2 gap-4">
-                <AppInput label="Precio Lista" type="number" name="precio" value={formData.precio ?? ''} onChange={handleChange} step="0.01" required />
-                <AppInput label="Precio Reventa" type="number" name="precioReventa" value={formData.precioReventa ?? ''} onChange={handleChange} step="0.01" />
-            </div>
-        </Card>
-        <Card title="Stock Inicial en Planta">
-            <div className="grid grid-cols-2 gap-4">
-                <AppInput label="Stock Llenos" type="number" name="stockPlanta" value={formData.stockPlanta ?? ''} onChange={handleChange} />
-                {formData.tipo === TipoProducto.RETORNABLE && (
-                    <AppInput label="Stock Envases Vacíos" type="number" name="stockEnvases" value={formData.stockEnvases ?? ''} onChange={handleChange} />
-                )}
-            </div>
-        </Card>
-        <div className="flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-2xl border dark:border-gray-600">
-            <label className="text-xs font-black text-gray-500 uppercase px-1">Color en Gráficos</label>
-            <input type="color" name="color" value={formData.color || '#3b82f6'} onChange={handleChange} className="h-10 w-20 rounded-xl cursor-pointer border-0 p-1 bg-white shadow-sm" />
-        </div>
+    <form onSubmit={handleSubmit} className={styles.form}>
+      <div className={styles.grid3}>
+        <Input
+          label="Nombre del producto"
+          name="nombre"
+          value={formData.nombre || ''}
+          onChange={handleChange}
+          required
+        />
+        <Input
+          label="Abreviatura"
+          name="abreviatura"
+          value={formData.abreviatura || ''}
+          onChange={handleChange}
+          placeholder="Ej: B20L"
+        />
       </div>
-      <div className="flex justify-end gap-2 pt-6 border-t dark:border-gray-700">
-        <AppButton variant="secondary" onClick={onClose}>Cancelar</AppButton>
-        <AppButton variant="primary" type="submit" className="px-12">Guardar Producto <span className="opacity-60 text-[10px] ml-1 font-normal">(Ctrl+Enter)</span></AppButton>
+
+      <div className={styles.grid2}>
+        <Select
+          label="Tipo"
+          name="tipo"
+          value={formData.tipo || ''}
+          onChange={handleChange}
+          options={Object.values(TipoProducto).map((t) => ({ value: t, label: t }))}
+          required
+        />
+        <Input
+          label="Capacidad (litros)"
+          type="number"
+          inputMode="decimal"
+          name="litros"
+          value={formData.litros ?? ''}
+          onChange={handleChange}
+          required
+        />
+      </div>
+
+      <Card title="Precios sugeridos" compact>
+        <div className={styles.grid2}>
+          <Input
+            label="Precio lista"
+            type="number"
+            inputMode="decimal"
+            name="precio"
+            value={formData.precio ?? ''}
+            onChange={handleChange}
+            step="0.01"
+            required
+          />
+          <Input
+            label="Precio reventa"
+            type="number"
+            inputMode="decimal"
+            name="precioReventa"
+            value={formData.precioReventa ?? ''}
+            onChange={handleChange}
+            step="0.01"
+          />
+        </div>
+      </Card>
+
+      <Card title="Stock en planta" compact>
+        <div className={styles.grid2}>
+          <Input
+            label="Stock llenos"
+            type="number"
+            inputMode="numeric"
+            name="stockPlanta"
+            value={formData.stockPlanta ?? ''}
+            onChange={handleChange}
+          />
+          {formData.tipo === TipoProducto.RETORNABLE && (
+            <Input
+              label="Stock envases vacíos"
+              type="number"
+              inputMode="numeric"
+              name="stockEnvases"
+              value={formData.stockEnvases ?? ''}
+              onChange={handleChange}
+            />
+          )}
+        </div>
+      </Card>
+
+      <div className={styles.colorRow}>
+        <label htmlFor="producto-color" className={styles.colorLabel}>
+          Color en gráficos
+        </label>
+        <input
+          id="producto-color"
+          type="color"
+          name="color"
+          value={formData.color || '#0284c7'}
+          onChange={handleChange}
+          className={styles.colorInput}
+        />
+      </div>
+
+      <div className={styles.formFooter}>
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button variant="primary" type="submit">
+          <span>Guardar producto</span>
+          <span className={styles.shortcut}>(Ctrl+Enter)</span>
+        </Button>
       </div>
     </form>
-  )
-}
+  );
+};
 
-const ProductosView: React.FC<ProductosViewProps> = ({ productos, addProducto, updateProducto, deleteProducto, reactivarProducto }) => {
+const FILTER_OPTIONS: Array<{ value: EstadoProducto | 'todos'; label: string }> = [
+  { value: EstadoProducto.ACTIVO, label: 'Activos' },
+  { value: EstadoProducto.INACTIVO, label: 'Inactivos' },
+  { value: 'todos', label: 'Todos' },
+];
+
+const ProductosView: React.FC<ProductosViewProps> = ({
+  productos,
+  addProducto,
+  updateProducto,
+  deleteProducto,
+  reactivarProducto,
+}) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProducto, setEditingProducto] = useState<Partial<Producto> | null>(null);
   const [statusFilter, setStatusFilter] = useState<EstadoProducto | 'todos'>(EstadoProducto.ACTIVO);
@@ -98,81 +188,154 @@ const ProductosView: React.FC<ProductosViewProps> = ({ productos, addProducto, u
 
   const handleSave = (p: Omit<Producto, 'id'> | Producto) => {
     try {
-        if ('id' in p) updateProducto(p as Producto);
-        else addProducto(p as Omit<Producto, 'id'>);
-        showNotification('Guardado.', 'success');
-        setIsModalOpen(false);
-    } catch (e) { showNotification('Error.', 'error'); }
+      if ('id' in p) updateProducto(p as Producto);
+      else addProducto(p as Omit<Producto, 'id'>);
+      showNotification('Producto guardado.', 'success');
+      setIsModalOpen(false);
+    } catch {
+      showNotification('Error al guardar el producto.', 'error');
+    }
   };
 
   const openNewModal = useCallback(() => {
-    setEditingProducto({estado: EstadoProducto.ACTIVO, color: '#3b82f6'});
+    setEditingProducto({ estado: EstadoProducto.ACTIVO, color: '#0284c7' });
     setIsModalOpen(true);
   }, []);
 
   useEffect(() => {
     const handleGlobalKeys = (e: KeyboardEvent) => {
-        if (e.altKey && (e.key === 'n' || e.key === 'N') && !isModalOpen) {
-            e.preventDefault();
-            openNewModal();
-        }
+      if (e.altKey && (e.key === 'n' || e.key === 'N') && !isModalOpen) {
+        e.preventDefault();
+        openNewModal();
+      }
     };
     window.addEventListener('keydown', handleGlobalKeys);
     return () => window.removeEventListener('keydown', handleGlobalKeys);
   }, [isModalOpen, openNewModal]);
 
   const filteredProductos = useMemo(() => {
-    let list = [...productos].sort((a,b) => a.nombre.localeCompare(b.nombre));
-    return statusFilter === 'todos' ? list : list.filter(p => p.estado === statusFilter);
+    const list = [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre));
+    return statusFilter === 'todos' ? list : list.filter((p) => p.estado === statusFilter);
   }, [productos, statusFilter]);
 
   return (
-    <div className="space-y-6 pt-12 md:pt-0">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Productos</h1>
-        <AppButton onClick={openNewModal}>
-            + Nuevo Producto <span className="opacity-60 text-[10px] ml-1 font-normal">(Alt+N)</span>
-        </AppButton>
-      </div>
-      <div className="flex gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl w-fit border dark:border-gray-700 shadow-sm">
-        {['Activo', 'Inactivo', 'todos'].map(s => (
-            <AppButton 
-                key={s} 
-                variant={statusFilter === s ? 'primary' : 'secondary'}
-                onClick={() => setStatusFilter(s as any)} 
-                className="px-4 py-2 rounded-lg text-xs font-bold border-transparent"
+    <section className={styles.container} aria-label="Catálogo de productos">
+      <div className={styles.toolbar}>
+        <div className={styles.segmented} role="tablist" aria-label="Filtrar por estado">
+          {FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === opt.value}
+              onClick={() => setStatusFilter(opt.value)}
+              className={`${styles.segButton} ${statusFilter === opt.value ? styles.segButtonActive : ''}`.trim()}
             >
-                {s.toUpperCase()}
-            </AppButton>
-        ))}
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <Button onClick={openNewModal}>
+          <Plus size={16} aria-hidden="true" />
+          <span>Nuevo producto</span>
+          <span className={styles.shortcut}>(Alt+N)</span>
+        </Button>
       </div>
+
       <Card>
-        <div className="overflow-x-auto p-2">
-          <table className="w-full text-sm text-left">
-            <thead className="text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50 dark:bg-gray-700/50">
-              <tr><th className="px-6 py-3 w-10">Icon</th><th className="px-6 py-3">Nombre</th><th className="px-6 py-3 text-right">Lista</th><th className="px-6 py-3 text-right">Reventa</th><th className="px-6 py-3 text-right">Acciones</th></tr>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th className={styles.swatchCell}>Color</th>
+                <th>Nombre</th>
+                <th className={styles.right}>Lista</th>
+                <th className={styles.right}>Reventa</th>
+                <th className={styles.right}>Acciones</th>
+              </tr>
             </thead>
             <tbody>
-              {filteredProductos.map(p => (
-                <tr key={p.id} className={`border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600/50 ${p.estado === 'Inactivo' ? 'opacity-40' : ''}`}>
-                  <td className="px-6 py-4"><div className="w-5 h-5 rounded-full border" style={{ backgroundColor: p.color || '#ccc' }}></div></td>
-                  <td className="px-6 py-4 font-bold text-gray-900 dark:text-white">{p.nombre}</td>
-                  <td className="px-6 py-4 text-right font-mono">${p.precio.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-right font-mono text-green-600">${(p.precioReventa || 0).toLocaleString()}</td>
-                  <td className="px-6 py-4 text-right">
-                    <AppButton variant="secondary" size="sm" onClick={() => {setEditingProducto(p); setIsModalOpen(true);}} className="!p-2 rounded-full border-transparent">
-                        <PencilIcon />
-                    </AppButton>
+              {filteredProductos.map((p) => {
+                const isInactive = p.estado === EstadoProducto.INACTIVO;
+                return (
+                  <tr key={p.id} className={isInactive ? styles.inactiveRow : undefined}>
+                    <td className={styles.swatchCell}>
+                      <div
+                        className={styles.swatch}
+                        style={{ backgroundColor: p.color || '#cbd5e1' }}
+                        aria-hidden="true"
+                      />
+                    </td>
+                    <td className={styles.name}>{p.nombre}</td>
+                    <td className={styles.price}>{formatCurrency(p.precio)}</td>
+                    <td className={`${styles.price} ${styles.priceResale}`}>
+                      {formatCurrency(p.precioReventa || 0)}
+                    </td>
+                    <td className={styles.right}>
+                      <div className={styles.actionGroup}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Editar ${p.nombre}`}
+                          onClick={() => {
+                            setEditingProducto(p);
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </Button>
+                        {isInactive ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Reactivar ${p.nombre}`}
+                            onClick={() => reactivarProducto(p.id)}
+                          >
+                            <RotateCcw size={14} aria-hidden="true" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Desactivar ${p.nombre}`}
+                            onClick={() => deleteProducto(p.id)}
+                          >
+                            <Archive size={14} aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredProductos.length === 0 && (
+                <tr>
+                  <td colSpan={5} className={styles.empty}>
+                    No hay productos para el filtro seleccionado.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
       </Card>
-      {isModalOpen && <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}><ProductoForm producto={editingProducto || {}} onSave={handleSave} onClose={() => setIsModalOpen(false)} /></Modal>}
-    </div>
-  )
-}
+
+      {isModalOpen && (
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title={editingProducto && 'id' in editingProducto ? 'Editar Producto' : 'Nuevo Producto'}
+        >
+          <ProductoForm
+            producto={editingProducto || {}}
+            onSave={handleSave}
+            onClose={() => setIsModalOpen(false)}
+          />
+        </Modal>
+      )}
+    </section>
+  );
+};
 
 export default ProductosView;

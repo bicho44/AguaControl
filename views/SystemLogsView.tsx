@@ -1,157 +1,153 @@
-
 import React, { useState, useMemo } from 'react';
+import { Info, Copy } from 'lucide-react';
 import { LogEntry, LogLevel } from '../types';
-import Card from '../components/Card';
-import AppButton from '../components/ui/AppButton';
-import AppInput from '../components/ui/AppInput';
-import { SearchIcon } from '../components/icons/SearchIcon';
+import { Button, Card, Input } from '../src/shared/ui';
 import Modal from '../components/Modal';
 import { useNotification } from '../context/NotificationContext';
-
-// Force sync
+import styles from './SystemLogsView.module.css';
 
 interface SystemLogsViewProps {
-    logs: LogEntry[];
+  logs: LogEntry[];
 }
 
+const getBadgeClass = (level: LogLevel) => {
+  if (level === LogLevel.ERROR) return `${styles.badge} ${styles.badgeError}`;
+  if (level === LogLevel.WARNING) return `${styles.badge} ${styles.badgeWarning}`;
+  return `${styles.badge} ${styles.badgeInfo}`;
+};
+
 const SystemLogsView: React.FC<SystemLogsViewProps> = ({ logs }) => {
-    const [filter, setFilter] = useState('');
-    const [selectedLog, setSelectedLog] = useState<LogEntry | null>(null);
-    const { showNotification } = useNotification();
+  const [filter, setFilter] = useState('');
+  const [selectedLog, setSelectedLog] = useState<LogEntry | null>(null);
+  const { showNotification } = useNotification();
 
-    const filteredLogs = useMemo(() => {
-        return logs.filter(log => 
-            log.message.toLowerCase().includes(filter.toLowerCase()) || 
-            log.userEmail?.toLowerCase().includes(filter.toLowerCase()) ||
-            log.level.toLowerCase().includes(filter.toLowerCase())
-        );
-    }, [logs, filter]);
+  const filteredLogs = useMemo(() => {
+    const term = filter.toLowerCase();
+    return logs.filter(
+      (log) =>
+        log.message.toLowerCase().includes(term) ||
+        log.userEmail?.toLowerCase().includes(term) ||
+        log.level.toLowerCase().includes(term)
+    );
+  }, [logs, filter]);
 
-    const handleCopyLog = () => {
-        if (!selectedLog) return;
-        const text = JSON.stringify(selectedLog, null, 2);
-        navigator.clipboard.writeText(text);
-        showNotification('Log copiado al portapapeles.', 'success');
-    };
+  const handleCopyLog = () => {
+    if (!selectedLog) return;
+    navigator.clipboard.writeText(JSON.stringify(selectedLog, null, 2));
+    showNotification('Log copiado al portapapeles.', 'success');
+  };
 
-    return (
-        <div className="space-y-6 pt-12 md:pt-0 pb-12">
-            <h1 className="text-3xl font-black text-gray-800 dark:text-white uppercase tracking-tighter">Registros de Sistema (Logs)</h1>
-            
-            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 p-4 rounded-xl text-sm text-yellow-800 dark:text-yellow-200">
-                <p><strong>ℹ️ Herramienta de Soporte:</strong> Si ocurre un error, busca el registro aquí, haz clic en "Ver Detalle" y luego en "Copiar JSON" para enviar el reporte técnico.</p>
+  return (
+    <section className={styles.container} aria-label="Registros de sistema">
+      <div className={styles.infoBanner} role="note">
+        <Info size={16} className={styles.infoIcon} aria-hidden="true" />
+        <span>
+          <strong>Soporte técnico:</strong> si ocurre un error, abrí el registro con “Ver detalle” y copiá el JSON para reportarlo.
+        </span>
+      </div>
+
+      <Card>
+        <div className={styles.toolbar}>
+          <div className={styles.searchWrap}>
+            <Input
+              type="search"
+              placeholder="Buscar error, usuario o nivel..."
+              aria-label="Buscar registros"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Fecha / Hora</th>
+                <th>Nivel</th>
+                <th>Mensaje</th>
+                <th>Usuario</th>
+                <th className={styles.right}>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLogs.map((log) => (
+                <tr key={log.id}>
+                  <td className={styles.mono}>{new Date(log.timestamp).toLocaleString('es-AR')}</td>
+                  <td>
+                    <span className={getBadgeClass(log.level)}>{log.level}</span>
+                  </td>
+                  <td className={styles.messageCell} title={log.message}>
+                    {log.message}
+                  </td>
+                  <td className={styles.userCell}>{log.userEmail || 'Sistema'}</td>
+                  <td className={styles.right}>
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedLog(log)}>
+                      Ver detalle
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {filteredLogs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className={styles.empty}>
+                    No se encontraron registros.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {selectedLog && (
+        <Modal
+          isOpen={true}
+          onClose={() => setSelectedLog(null)}
+          title="Detalle del Log"
+        >
+          <div className={styles.detailBody}>
+            <div>
+              <span className={getBadgeClass(selectedLog.level)}>{selectedLog.level}</span>
             </div>
 
-            <Card>
-                <div className="p-4 border-b dark:border-gray-700">
-                    <div className="relative">
-                        <AppInput 
-                            placeholder="Buscar error, usuario..." 
-                            value={filter} 
-                            onChange={(e) => setFilter(e.target.value)} 
-                            className="pl-10"
-                        />
-                        <div className="absolute inset-y-0 left-0 flex items-center pl-3 pt-6 pointer-events-none">
-                            <SearchIcon className="h-5 w-5 text-gray-400" />
-                        </div>
-                    </div>
-                </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                            <tr>
-                                <th className="px-6 py-3">Fecha / Hora</th>
-                                <th className="px-6 py-3">Nivel</th>
-                                <th className="px-6 py-3">Mensaje</th>
-                                <th className="px-6 py-3">Usuario</th>
-                                <th className="px-6 py-3 text-right">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filteredLogs.map(log => (
-                                <tr key={log.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
-                                    <td className="px-6 py-4 font-mono text-xs">
-                                        {new Date(log.timestamp).toLocaleString()}
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${
-                                            log.level === LogLevel.ERROR ? 'bg-red-100 text-red-800' : 
-                                            log.level === LogLevel.WARNING ? 'bg-yellow-100 text-yellow-800' : 
-                                            'bg-blue-100 text-blue-800'
-                                        }`}>
-                                            {log.level}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 font-medium text-gray-900 dark:text-white truncate max-w-xs" title={log.message}>
-                                        {log.message}
-                                    </td>
-                                    <td className="px-6 py-4 text-gray-500 text-xs">
-                                        {log.userEmail || 'Sistema'}
-                                    </td>
-                                    <td className="px-6 py-4 text-right">
-                                        <button 
-                                            onClick={() => setSelectedLog(log)}
-                                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 font-bold hover:underline"
-                                        >
-                                            Ver Detalle
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {filteredLogs.length === 0 && (
-                                <tr>
-                                    <td colSpan={5} className="text-center py-8 text-gray-500">
-                                        No se encontraron registros.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </Card>
+            <div className={styles.detailMeta}>
+              <div>
+                <span className={styles.metaLabel}>Fecha</span>
+                <span className={styles.mono}>{new Date(selectedLog.timestamp).toLocaleString('es-AR')}</span>
+              </div>
+              <div>
+                <span className={styles.metaLabel}>Usuario</span>
+                <span>
+                  {selectedLog.userEmail || 'Anónimo'} ({selectedLog.userId || 'N/A'})
+                </span>
+              </div>
+            </div>
 
-            {selectedLog && (
-                <Modal isOpen={true} onClose={() => setSelectedLog(null)} className="max-w-4xl">
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-start border-b dark:border-gray-700 pb-4 pr-12">
-                            <h2 className="text-2xl font-bold text-gray-800 dark:text-white pr-12">Detalle del Log</h2>
-                            <span className={`px-3 py-1 rounded text-sm font-bold uppercase ${
-                                selectedLog.level === LogLevel.ERROR ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'
-                            }`}>
-                                {selectedLog.level}
-                            </span>
-                        </div>
-                        
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <span className="block text-gray-500 font-bold uppercase text-xs">Fecha</span>
-                                <span className="font-mono">{new Date(selectedLog.timestamp).toLocaleString()}</span>
-                            </div>
-                            <div>
-                                <span className="block text-gray-500 font-bold uppercase text-xs">Usuario</span>
-                                <span>{selectedLog.userEmail || 'Anónimo'} ({selectedLog.userId || 'N/A'})</span>
-                            </div>
-                            <div className="col-span-2">
-                                <span className="block text-gray-500 font-bold uppercase text-xs">Mensaje</span>
-                                <p className="font-bold text-lg">{selectedLog.message}</p>
-                            </div>
-                            <div className="col-span-2">
-                                <span className="block text-gray-500 font-bold uppercase text-xs mb-1">Stack Trace / Detalles</span>
-                                <div className="bg-gray-900 text-green-400 p-4 rounded-lg font-mono text-xs overflow-auto max-h-60 whitespace-pre-wrap">
-                                    {selectedLog.details || 'Sin detalles adicionales.'}
-                                </div>
-                            </div>
-                        </div>
+            <div>
+              <span className={styles.metaLabel}>Mensaje</span>
+              <p className={styles.detailMessage}>{selectedLog.message}</p>
+            </div>
 
-                        <div className="flex justify-end gap-3 pt-4 border-t dark:border-gray-700">
-                            <AppButton variant="secondary" onClick={() => setSelectedLog(null)}>Cerrar</AppButton>
-                            <AppButton variant="primary" onClick={handleCopyLog}>Copiar JSON para Soporte</AppButton>
-                        </div>
-                    </div>
-                </Modal>
-            )}
-        </div>
-    );
+            <div>
+              <span className={styles.metaLabel}>Stack trace / detalles</span>
+              <pre className={styles.codeBox}>{selectedLog.details || 'Sin detalles adicionales.'}</pre>
+            </div>
+
+            <div className={styles.modalFooter}>
+              <Button variant="secondary" onClick={() => setSelectedLog(null)}>
+                Cerrar
+              </Button>
+              <Button variant="primary" onClick={handleCopyLog}>
+                <Copy size={14} aria-hidden="true" />
+                <span>Copiar JSON</span>
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
 };
 
 export default SystemLogsView;
