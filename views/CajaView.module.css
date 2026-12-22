@@ -15,24 +15,48 @@
   color: var(--color-text-muted);
 }
 
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 1024px) {
+  .kpiGrid {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+  }
+}
+
+.kpiCardCompact {
+  min-width: 0;
+}
+
+.kpiValueFit {
+  font-size: clamp(0.95rem, 1.35vw, 1.2rem);
+  white-space: nowrap;
+}
+
 .kpiTotal {
   background-color: var(--color-brand-600);
   border-color: var(--color-brand-600);
-  color: #ffffff;
+  color: var(--color-brand-fg);
 }
 
-.kpiTotal .kpiLabel {
-  color: rgba(255, 255, 255, 0.8);
+.kpiTotalLabel {
+  color: var(--color-brand-fg);
+  opacity: 0.85;
 }
 
-.kpiTotal .kpiValue {
-  color: #ffffff;
+.kpiTotalValue {
+  color: var(--color-brand-fg);
 }
 
 .filterBar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -41,11 +65,35 @@
   border-radius: var(--radius-lg);
 }
 
+.dateFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.dateField {
+  width: 156px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 639px) {
+  .dateFilters {
+    width: 100%;
+  }
+
+  .dateField {
+    flex: 1 1 140px;
+    width: auto;
+  }
+}
+
 .switchWrap {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .switch {

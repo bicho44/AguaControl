@@ -354,14 +354,18 @@ const CajaView: React.FC<CajaViewProps> = ({
   const renderBalanceSection = (data: Record<string, number>, title: string, isDaily: boolean) => (
     <section className={styles.balanceSection}>
       <h2 className={styles.sectionTitle}>{title}</h2>
-      <div className={dv.grid4}>
+      <div className={styles.kpiGrid}>
         {Object.entries(data).map(([m, val]) => {
           if (m !== 'total' && val === 0) return null;
           const isTotal = m === 'total';
           return (
-            <div key={m} className={`${dv.kpiCard} ${isTotal ? styles.kpiTotal : ''}`}>
-              <p className={dv.kpiLabel}>{isTotal ? (isDaily ? 'Caja del día' : 'Saldo total') : m}</p>
-              <p className={dv.kpiValue}>{formatCurrency(val)}</p>
+            <div key={m} className={`${dv.kpiCard} ${styles.kpiCardCompact} ${isTotal ? styles.kpiTotal : ''}`}>
+              <p className={`${dv.kpiLabel} ${isTotal ? styles.kpiTotalLabel : ''}`}>
+                {isTotal ? (isDaily ? 'Caja del día' : 'Saldo total') : m}
+              </p>
+              <p className={`${dv.kpiValue} ${styles.kpiValueFit} ${isTotal ? styles.kpiTotalValue : ''}`}>
+                {formatCurrency(val)}
+              </p>
             </div>
           );
         })}
@@ -401,9 +405,13 @@ const CajaView: React.FC<CajaViewProps> = ({
           </div>
         </label>
 
-        <div className={dv.toolbarGroup} style={{ alignItems: 'flex-end' }}>
-          <Input type="date" label="Desde" value={dateFilter.from} onChange={e => setDateFilter({ ...dateFilter, from: e.target.value })} />
-          <Input type="date" label="Hasta" value={dateFilter.to} onChange={e => setDateFilter({ ...dateFilter, to: e.target.value })} />
+        <div className={styles.dateFilters}>
+          <div className={styles.dateField}>
+            <Input type="date" label="Desde" value={dateFilter.from} onChange={e => setDateFilter({ ...dateFilter, from: e.target.value })} />
+          </div>
+          <div className={styles.dateField}>
+            <Input type="date" label="Hasta" value={dateFilter.to} onChange={e => setDateFilter({ ...dateFilter, to: e.target.value })} />
+          </div>
           <Button variant="secondary" onClick={() => setDateFilter({ from: '', to: '' })}>
             Limpiar
           </Button>
