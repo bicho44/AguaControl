@@ -35,7 +35,7 @@ describe('core/plugins/config', () => {
     });
   });
 
-  it('updates both unified pluginsConfig and legacy mirror in updatePluginConfig', () => {
+  it('keeps new plugins strictly under pluginsConfig without creating legacy keys', () => {
     const base: EmpresaSettings = { nombre: 'Aguas Puras' };
     const updated = updatePluginConfig(base, 'afip-arca', {
       enabled: true,
@@ -46,9 +46,23 @@ describe('core/plugins/config', () => {
       enabled: true,
       puntoVenta: 3,
     });
-    expect((updated as Record<string, any>)['afip-arcaConfig']).toEqual({
+    expect((updated as Record<string, any>)['afip-arcaConfig']).toBeUndefined();
+  });
+
+  it('mirrors legacy *Config key for pre-existing legacy plugins', () => {
+    const base: EmpresaSettings = { nombre: 'Aguas Puras' };
+    const updated = updatePluginConfig(base, 'soplado', {
       enabled: true,
-      puntoVenta: 3,
+      integratedWithPlant: true,
+    });
+
+    expect(updated.pluginsConfig?.soplado).toEqual({
+      enabled: true,
+      integratedWithPlant: true,
+    });
+    expect(updated.sopladoConfig).toEqual({
+      enabled: true,
+      integratedWithPlant: true,
     });
   });
 });

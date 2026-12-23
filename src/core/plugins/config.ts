@@ -50,10 +50,13 @@ export const getPluginConfig = <T extends PluginConfigRecord = PluginConfigRecor
   } as T;
 };
 
+const LEGACY_MIRROR_PLUGINS = new Set(['soplado', 'proveedores']);
+
 /**
  * Returns a new EmpresaSettings object with the plugin config updated in
- * `pluginsConfig[pluginId]` and mirrored to the legacy `${pluginId}Config`
- * key during the transition period so existing production reads stay compatible.
+ * `pluginsConfig[pluginId]`. Mirrors to legacy `${pluginId}Config` only for
+ * pre-existing legacy plugins (`soplado`, `proveedores`) so new plugins like
+ * `afip-arca` stay isolated under `pluginsConfig`.
  */
 export const updatePluginConfig = <T extends EmpresaSettings>(
   settings: T,
@@ -64,14 +67,17 @@ export const updatePluginConfig = <T extends EmpresaSettings>(
     ...getPluginConfig(settings, pluginId),
     ...patch,
   };
-  const legacyKey = `${pluginId}Config`;
-
-  return {
+  const next: Record<string, any> = {
     ...settings,
     pluginsConfig: {
       ...(settings.pluginsConfig || {}),
       [pluginId]: merged,
     },
-    [legacyKey]: merged,
   };
+
+  if (LEGACY_MIRROR_PLUGINS.has(pluginId)) {
+    next[`${pluginId}Config`] = merged;
+  }
+
+  return next as T;
 };
