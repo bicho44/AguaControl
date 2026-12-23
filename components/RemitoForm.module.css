@@ -141,7 +141,20 @@
   grid-column: span 2;
 }
 
+.mobileLabel {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
 @media (min-width: 1024px) {
+  .mobileLabel {
+    display: none;
+  }
   .movRow {
     grid-template-columns: 2.5fr 1fr 1fr 1fr 40px;
     padding: 0;

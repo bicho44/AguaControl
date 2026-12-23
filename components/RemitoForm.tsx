@@ -595,6 +595,7 @@ const RemitoForm: React.FC<RemitoFormProps> = ({
           {(formData.movimientos || []).map((mov, index) => (
             <div key={index} className={`${styles.movRow} ${!showPrices ? styles.movRowNoPrice : ''}`}>
               <div className={styles.movProd}>
+                <span className={styles.mobileLabel}>Producto</span>
                 <SearchableSelect
                   id={`producto-select-${index}`}
                   options={productosOptions}
@@ -603,32 +604,41 @@ const RemitoForm: React.FC<RemitoFormProps> = ({
                   disabled={isReadOnly}
                 />
               </div>
-              <Input
-                id={`entregados-input-${index}`}
-                label="Entrega"
-                type="number"
-                value={mov.entregados}
-                onChange={(e) => handleMovimientoChange(index, 'entregados', e.target.value)}
-                required
-                disabled={isReadOnly}
-              />
-              <Input
-                label="Recibe"
-                type="number"
-                value={mov.recibidos}
-                onChange={(e) => handleMovimientoChange(index, 'recibidos', e.target.value)}
-                required
-                disabled={isReadOnly}
-              />
-              {showPrices && (
+              <div>
+                <span className={styles.mobileLabel}>Entrega</span>
                 <Input
-                  label="Precio"
+                  id={`entregados-input-${index}`}
+                  aria-label="Entrega"
                   type="number"
-                  value={mov.precioUnitario ?? 0}
-                  onChange={(e) => handleMovimientoChange(index, 'precioUnitario', e.target.value)}
+                  value={mov.entregados}
+                  onChange={(e) => handleMovimientoChange(index, 'entregados', e.target.value)}
                   required
                   disabled={isReadOnly}
                 />
+              </div>
+              <div>
+                <span className={styles.mobileLabel}>Recibe</span>
+                <Input
+                  aria-label="Recibe"
+                  type="number"
+                  value={mov.recibidos}
+                  onChange={(e) => handleMovimientoChange(index, 'recibidos', e.target.value)}
+                  required
+                  disabled={isReadOnly}
+                />
+              </div>
+              {showPrices && (
+                <div>
+                  <span className={styles.mobileLabel}>Precio</span>
+                  <Input
+                    aria-label="Precio"
+                    type="number"
+                    value={mov.precioUnitario ?? 0}
+                    onChange={(e) => handleMovimientoChange(index, 'precioUnitario', e.target.value)}
+                    required
+                    disabled={isReadOnly}
+                  />
+                </div>
               )}
               <Button
                 variant="ghost"
