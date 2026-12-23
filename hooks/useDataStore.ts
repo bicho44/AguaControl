@@ -164,12 +164,19 @@ const useDataStoreInternal = () => {
             );
         }
 
-        if (isAdmin || isRepartidor || isCliente) {
+        if (isAdmin || isRepartidor) {
             unsub.push(
                 onSnapshot(collection(db, 'remitos'), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
                 onSnapshot(collection(db, 'clientes'), (s) => setClientes(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, sucursales: data.sucursales || [], telefonos: data.telefonos || [], emails: data.emails || [], preciosEspeciales: data.preciosEspeciales || [] } as Cliente; }))),
                 onSnapshot(collection(db, 'registrosPago'), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
                 onSnapshot(collection(db, 'facturas'), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })))
+            );
+        } else if (isCliente && user.clienteId) {
+            unsub.push(
+                onSnapshot(query(collection(db, 'remitos'), where('clienteId', '==', user.clienteId)), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
+                onSnapshot(doc(db, 'clientes', user.clienteId), (d) => setClientes(d.exists() ? [{ id: d.id, ...d.data(), sucursales: d.data().sucursales || [], telefonos: d.data().telefonos || [], emails: d.data().emails || [], preciosEspeciales: d.data().preciosEspeciales || [] } as Cliente] : [])),
+                onSnapshot(query(collection(db, 'registrosPago'), where('clienteId', '==', user.clienteId)), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
+                onSnapshot(query(collection(db, 'facturas'), where('clienteId', '==', user.clienteId)), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })))
             );
         }
 
@@ -1119,10 +1126,7 @@ const useDataStoreInternal = () => {
         await batch.commit();
     }, [clientes]);
 
-    return useMemo(() => ({
-        remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
-        preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
-        proveedores, facturasProveedor, pagosProveedor,
+    const actions = useMemo(() => ({
         addRemito, updateRemito, deleteRemito, addCliente, updateCliente, deleteCliente, reactivarCliente,
         addPagoManual, addGasto, addVentaVendedor, updateRegistroPago, updateGasto, deleteRegistroPago, deleteGasto, updateVentaVendedor, deleteVentaVendedor,
         addUsuario, updateUsuario, addFactura, addPagoToFactura, markFacturaAsSent,
@@ -1136,43 +1140,69 @@ const useDataStoreInternal = () => {
         addInsumoSoplado, updateInsumoSoplado, deleteInsumoSoplado,
         addProduccionSoplado, updateProduccionSoplado, deleteProduccionSoplado,
         addEntregaSoplado, updateEntregaSoplado, deleteEntregaSoplado,
-        cierresPlanta,
         addLog
+    }), [
+        addRemito, updateRemito, deleteRemito, addCliente, updateCliente, deleteCliente, reactivarCliente,
+        addPagoManual, addGasto, addVentaVendedor, updateRegistroPago, updateGasto, deleteRegistroPago, deleteGasto, updateVentaVendedor, deleteVentaVendedor,
+        addUsuario, updateUsuario, addFactura, addPagoToFactura, markFacturaAsSent,
+        addProducto, updateProducto, deleteProducto, reactivarProducto,
+        addServicio, updateServicio, deleteServicio, reactivarServicio,
+        addContrato, updateContrato, deleteContrato, addMultipleClientes, deleteAllClientes,
+        addPlanilla, updatePlanilla, deletePlanilla, addMovimientoStockPlanta, addCierrePlanta, updateEmpresaSettings, updateRutasMasivo,
+        addCausaRecambio, deleteCausaRecambio,
+        addPreforma, updatePreforma, deletePreforma,
+        addMolde, updateMolde, deleteMolde,
+        addInsumoSoplado, updateInsumoSoplado, deleteInsumoSoplado,
+        addProduccionSoplado, updateProduccionSoplado, deleteProduccionSoplado,
+        addEntregaSoplado, updateEntregaSoplado, deleteEntregaSoplado,
+        addLog
+    ]);
+
+    const value = useMemo(() => ({
+        remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
+        preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
+        proveedores, facturasProveedor, pagosProveedor,
+        cierresPlanta,
+        ...actions,
     }), [
         remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
         preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
         proveedores, facturasProveedor, pagosProveedor,
-        addRemito, updateRemito, deleteRemito, addCliente, updateCliente, deleteCliente, reactivarCliente,
-        addPagoManual, addGasto, addVentaVendedor, updateRegistroPago, updateGasto, deleteRegistroPago, deleteGasto, updateVentaVendedor, deleteVentaVendedor,
-        addUsuario, updateUsuario, addFactura, addPagoToFactura, markFacturaAsSent,
-        addProducto, updateProducto, deleteProducto, reactivarProducto,
-        addServicio, updateServicio, deleteServicio, reactivarServicio,
-        addContrato, updateContrato, deleteContrato, addMultipleClientes, deleteAllClientes,
-        addPlanilla, updatePlanilla, deletePlanilla, addMovimientoStockPlanta, addCierrePlanta, updateEmpresaSettings, updateRutasMasivo,
-        addCausaRecambio, deleteCausaRecambio,
-        addPreforma, updatePreforma, deletePreforma,
-        addMolde, updateMolde, deleteMolde,
-        addInsumoSoplado, updateInsumoSoplado, deleteInsumoSoplado,
-        addProduccionSoplado, updateProduccionSoplado, deleteProduccionSoplado,
-        addEntregaSoplado, updateEntregaSoplado, deleteEntregaSoplado,
         cierresPlanta,
-        addLog
+        actions,
     ]);
+
+    return { value, actions };
 };
 
-type DataStoreValue = ReturnType<typeof useDataStoreInternal>;
+type DataStoreBundle = ReturnType<typeof useDataStoreInternal>;
+type DataStoreValue = DataStoreBundle['value'];
+type DataStoreActions = DataStoreBundle['actions'];
 
 const DataStoreContext = createContext<DataStoreValue | undefined>(undefined);
+const DataStoreActionsContext = createContext<DataStoreActions | undefined>(undefined);
 
 export const DataStoreProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const store = useDataStoreInternal();
-    return React.createElement(DataStoreContext.Provider, { value: store }, children);
+    const { value, actions } = useDataStoreInternal();
+    return React.createElement(
+        DataStoreActionsContext.Provider,
+        { value: actions },
+        React.createElement(DataStoreContext.Provider, { value }, children)
+    );
 };
 
 export const useDataStore = (): DataStoreValue => {
     const context = useContext(DataStoreContext);
     if (!context) {
         throw new Error('useDataStore must be used within a DataStoreProvider');
+    }
+    return context;
+};
+
+export const useDataStoreActions = (): DataStoreActions => {
+    const context = useContext(DataStoreActionsContext);
+    if (!context) {
+        throw new Error('useDataStoreActions must be used within a DataStoreProvider');
     }
     return context;
 };

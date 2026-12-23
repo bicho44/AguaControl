@@ -97,7 +97,7 @@ export const OjoMagicoArea: React.FC = () => {
                 }
 
                 await new Promise((resolve) => setTimeout(resolve, 3000));
-                await updateDoc(doc(db, 'ojo_magico_queue', nextItem.id), { status: 'done' });
+                await updateDoc(doc(db, 'ojo_magico_queue', nextItem.id), { status: 'done', base64: null });
             } catch (error: any) {
                 console.error('Error processing factura:', error);
                 if (

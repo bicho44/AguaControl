@@ -120,6 +120,12 @@
   padding: var(--space-4);
 }
 
+@media (max-width: 767px) {
+  .main {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-8));
+  }
+}
+
 @media (min-width: 768px) {
   .main {
     padding: var(--space-5) var(--space-6);

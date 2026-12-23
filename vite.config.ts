@@ -17,6 +17,19 @@ export default defineConfig(({ mode }) => {
           '@': path.resolve(__dirname, '.'),
         }
       },
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+              'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+              'vendor-charts': ['recharts'],
+              'vendor-pdf': ['jspdf', 'jspdf-autotable'],
+              'vendor-leaflet': ['leaflet'],
+            },
+          },
+        },
+      },
       test: {
         globals: true,
         environment: 'jsdom',
