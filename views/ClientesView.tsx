@@ -45,6 +45,7 @@ import ContratoForm from '../components/ContratoForm';
 import { fetchDatosPadron } from '../services/afip';
 import { useDataStore } from '../hooks/useDataStore';
 import { getLocalDateString } from '../utils/dateUtils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 
 interface ClientesViewProps {
   clientes: Cliente[];
@@ -789,13 +790,7 @@ const ClientesView: React.FC<ClientesViewProps> = ({
     clientes.forEach(cliente => {
       const rems = remitos.filter(r => r.clienteId === cliente.id && !r.esAjuste);
       const pagos = registrosPago.filter(p => p.clienteId === cliente.id);
-      const peMap = new Map<string, number>(cliente.preciosEspeciales?.map(p => [p.productoId, p.precio] as [string, number]) || []);
-
-      const totalRemitos = rems.reduce((sum, r) => sum + r.movimientos.reduce((s, m) => {
-        const prod = productosMap.get(m.productoId);
-        if (!prod) return s;
-        return s + m.entregados * (peMap.get(m.productoId) ?? prod.precio);
-      }, 0), 0);
+      const totalRemitos = rems.reduce((sum, r) => sum + calculateRemitoTotal(r, [cliente], [], productosMap), 0);
 
       const totalPagos = pagos.reduce((sum, p) => sum + p.monto, 0);
       const saldo = totalRemitos - totalPagos;

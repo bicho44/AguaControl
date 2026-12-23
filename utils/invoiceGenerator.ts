@@ -2,6 +2,8 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Factura, Cliente, EmpresaSettings, Remito, Producto } from '../types';
+import { formatCurrency, formatFacturaNumber } from '../src/shared/utils';
+import { formatDate } from './dateUtils';
 
 export const generateInvoicePDF = async (
     factura: Factura, 
@@ -53,11 +55,10 @@ export const generateInvoicePDF = async (
                 doc.setFont("helvetica", "bold");
                 doc.text("PRESUPUESTO", boxX + 22.5, 18, { align: 'center' });
                 doc.setFontSize(10);
-                const formatNro = factura.puntoVenta !== undefined && factura.numeroComprobante !== undefined ? `${factura.puntoVenta.toString().padStart(4, '0')}-${factura.numeroComprobante.toString().padStart(8, '0')}` : factura.numero || 'S/N';
-                doc.text(`N° ${formatNro}`, boxX + 22.5, 24, { align: 'center' });
+                doc.text(`N° ${formatFacturaNumber(factura)}`, boxX + 22.5, 24, { align: 'center' });
                 doc.setFontSize(8);
                 doc.setFont("helvetica", "normal");
-                doc.text(`Fecha: ${new Date(factura.fecha + 'T00:00:00').toLocaleDateString('es-AR')}`, boxX + 22.5, 30, { align: 'center' });
+                doc.text(`Fecha: ${formatDate(factura.fecha)}`, boxX + 22.5, 30, { align: 'center' });
                 
                 if (mode === 'print') {
                     doc.setFontSize(6);
@@ -91,7 +92,7 @@ export const generateInvoicePDF = async (
                         const producto = productosMap.get(mov.productoId);
                         if (!producto) return;
 
-                        const precioUnitario = preciosEspecialesMap.get(mov.productoId) ?? producto.precio;
+                        const precioUnitario = mov.precioUnitario ?? preciosEspecialesMap.get(mov.productoId) ?? producto.precio;
                         const totalLinea = mov.entregados * precioUnitario;
 
                         if (itemsMap.has(mov.productoId)) {
@@ -112,8 +113,8 @@ export const generateInvoicePDF = async (
                 const tableBody = Array.from(itemsMap.values()).map(item => [
                     item.name,
                     item.quantity,
-                    `$${item.price.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`,
-                    `$${item.total.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                    formatCurrency(item.price),
+                    formatCurrency(item.total)
                 ]);
 
                 autoTable(doc, {
@@ -137,7 +138,7 @@ export const generateInvoicePDF = async (
 
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(12);
-                doc.text(`Total: $${factura.monto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`, offsetX + pageWidth - 10, finalY + 10, { align: 'right' });
+                doc.text(`Total: ${formatCurrency(factura.monto)}`, offsetX + pageWidth - 10, finalY + 10, { align: 'right' });
 
                 let footerY = finalY + 18;
                 

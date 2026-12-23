@@ -10,6 +10,7 @@ import SearchableSelect from '../../components/SearchableSelect';
 import Modal from '../../components/Modal';
 import { Preforma, Molde, ProduccionSoplado, EntregaSoplado, InsumoSoplado } from './types';
 import { Rol } from '../../types';
+import { getLocalDateString } from '../../utils/dateUtils';
 
 const SopladoPlugin: React.FC = () => {
   const {
@@ -48,8 +49,8 @@ const SopladoPlugin: React.FC = () => {
   const [preformaForm, setPreformaForm] = useState<Partial<Preforma>>({ color: '', peso: 0, material: 'PET', stockActual: 0, puntoReposicion: 0 });
   const [moldeForm, setMoldeForm] = useState<Partial<Molde>>({ nombre: '', litros: 0, preformaId: '' });
   const [insumoForm, setInsumoForm] = useState<Partial<InsumoSoplado>>({ nombre: '', stockActual: 0, puntoReposicion: 0 });
-  const [produccionForm, setProduccionForm] = useState<Partial<ProduccionSoplado>>({ fecha: new Date().toISOString().split('T')[0], moldeId: '', cantidadProducida: 0, merma: 0 });
-  const [entregaForm, setEntregaForm] = useState<Partial<EntregaSoplado>>({ fecha: new Date().toISOString().split('T')[0], moldeId: '', destino: 'PLANTA', cantidad: 0, insumos: [] });
+  const [produccionForm, setProduccionForm] = useState<Partial<ProduccionSoplado>>({ fecha: getLocalDateString(), moldeId: '', cantidadProducida: 0, merma: 0 });
+  const [entregaForm, setEntregaForm] = useState<Partial<EntregaSoplado>>({ fecha: getLocalDateString(), moldeId: '', destino: 'PLANTA', cantidad: 0, insumos: [] });
 
   const openModal = (type: 'preforma' | 'molde' | 'produccion' | 'entrega' | 'insumo', item?: any) => {
     setModalType(type);
@@ -64,8 +65,8 @@ const SopladoPlugin: React.FC = () => {
       if (type === 'preforma') setPreformaForm({ color: '', peso: 0, material: 'PET', stockActual: 0, puntoReposicion: 0 });
       if (type === 'molde') setMoldeForm({ nombre: '', litros: 0, preformaId: '' });
       if (type === 'insumo') setInsumoForm({ nombre: '', stockActual: 0, puntoReposicion: 0 });
-      if (type === 'produccion') setProduccionForm({ fecha: new Date().toISOString().split('T')[0], moldeId: '', cantidadProducida: 0, merma: 0 });
-      if (type === 'entrega') setEntregaForm({ fecha: new Date().toISOString().split('T')[0], moldeId: '', destino: 'PLANTA', cantidad: 0, insumos: [] });
+      if (type === 'produccion') setProduccionForm({ fecha: getLocalDateString(), moldeId: '', cantidadProducida: 0, merma: 0 });
+      if (type === 'entrega') setEntregaForm({ fecha: getLocalDateString(), moldeId: '', destino: 'PLANTA', cantidad: 0, insumos: [] });
     }
     setIsModalOpen(true);
   };

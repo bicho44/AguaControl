@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getLocalDateString } from '../utils/dateUtils';
 import { ShoppingCart, ArrowDownCircle } from 'lucide-react';
 import { Usuario, Cliente, Producto, MetodoPago, Remito, RegistroPago, CausaRecambio } from '../types';
 import RemitoForm from './RemitoForm';
@@ -39,7 +40,7 @@ const CajaUnifiedForm: React.FC<CajaUnifiedFormProps> = ({
   const [mode, setMode] = useState<'VENTA' | 'GASTO'>(initialType === 'GASTO' ? 'GASTO' : 'VENTA');
   const [remitoInstanceId, setRemitoInstanceId] = useState(0);
   const [remitoData, setRemitoData] = useState({
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: getLocalDateString(),
     puntoVenta: '999',
     numero: '',
     vendedorId: currentUser.id,
@@ -61,7 +62,7 @@ const CajaUnifiedForm: React.FC<CajaUnifiedFormProps> = ({
   };
 
   const [gastoData, setGastoData] = useState({
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: getLocalDateString(),
     concepto: '',
     monto: 0,
     metodo: MetodoPago.EFECTIVO,

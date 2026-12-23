@@ -36,6 +36,8 @@ import styles from './RemitosView.module.css';
 import MarkdownPreview from '../components/ui/MarkdownPreview';
 import RemitoForm from '../components/RemitoForm';
 import { getLocalDateString } from '../utils/dateUtils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
+import { addBrandLogoToPdf, exportToCsv, getNextRemitoNumber } from '../src/shared/utils';
 
 type PaymentStatus = 'facturado' | 'pagado' | 'pagado_parcial' | 'pendiente' | 'gratis' | 'ajuste';
 type PaymentStatusFilter = 'todos' | 'pendiente' | 'pagado' | 'facturado' | 'ajuste';
@@ -261,32 +263,10 @@ const RemitosView: React.FC<RemitosViewProps> = ({
     return map;
   }, [registrosPago]);
 
-  const getRemitoTotal = useCallback((r: Remito) => {
-    if (r.esAjuste) return 0;
-    let preciosEspecialesMap = new Map<string, number>();
-    let defaultPriceType: 'lista' | 'reventa' = 'lista';
-
-    if (r.clienteId) {
-      const cliente = clientesMap.get(r.clienteId);
-      if (cliente) {
-        preciosEspecialesMap = new Map(cliente.preciosEspeciales?.map(p => [p.productoId, p.precio]));
-      }
-    } else if (r.vendedorId) {
-      const vendedor = vendedoresMap.get(r.vendedorId);
-      if (vendedor) {
-        preciosEspecialesMap = new Map(vendedor.preciosEspeciales?.map(p => [p.productoId, p.precio]));
-        if (vendedor.tipo === TipoVendedor.EXTERNO) defaultPriceType = 'reventa';
-      }
-    }
-
-    return r.movimientos.reduce((total, mov) => {
-      const prod = productosMap.get(mov.productoId);
-      if (!prod) return total;
-      const precioSugerido = defaultPriceType === 'reventa' ? (prod.precioReventa || prod.precio) : prod.precio;
-      const precio = mov.precioUnitario ?? preciosEspecialesMap.get(mov.productoId) ?? precioSugerido;
-      return total + mov.entregados * precio;
-    }, 0);
-  }, [clientesMap, vendedoresMap, productosMap]);
+  const getRemitoTotal = useCallback(
+    (r: Remito) => calculateRemitoTotal(r, clientes, vendedores, productosMap),
+    [clientes, vendedores, productosMap]
+  );
 
   const processedRemitos = useMemo(() => remitos.map(r => {
     const pagos = pagosMap.get(r.id) || [];
@@ -407,7 +387,7 @@ const RemitosView: React.FC<RemitosViewProps> = ({
   }, [balanceData]);
 
   const stockPlantaSummary = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const remitosToday = remitos.filter(r => r.fecha === today);
     const todayStats: Record<string, { entregados: number; recibidos: number }> = {};
 
@@ -526,21 +506,7 @@ const RemitosView: React.FC<RemitosViewProps> = ({
     doc.setTextColor(0, 102, 204);
     doc.text('REPORTE DE ENVASES PENDIENTES', 14, 20);
 
-    if (empresaSettings.logo) {
-      try {
-        const imgProps = doc.getImageProperties(empresaSettings.logo);
-        const ratio = imgProps.width / imgProps.height;
-        let imgWidth = 40;
-        let imgHeight = imgWidth / ratio;
-        if (imgHeight > 25) {
-          imgHeight = 25;
-          imgWidth = imgHeight * ratio;
-        }
-        doc.addImage(empresaSettings.logo, 'PNG', 196 - imgWidth, 10, imgWidth, imgHeight);
-      } catch (e) {
-        console.error('Error adding logo to PDF', e);
-      }
-    }
+    addBrandLogoToPdf(doc, empresaSettings.logo);
 
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
@@ -642,24 +608,20 @@ const RemitosView: React.FC<RemitosViewProps> = ({
       });
     }
 
-    doc.save(`balance_envases_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`balance_envases_${getLocalDateString()}.pdf`);
   };
 
   const handleExportCsv = () => {
-    const csvRows = [
-      ['RESUMEN DEL PERÍODO POR PRODUCTO'],
-      ['Producto', 'Entregados', 'Recibidos', 'Balance Neto'],
-    ];
-    (Object.entries(periodTotalsByProduct) as [string, { entregados: number; recibidos: number; balance: number }][]).forEach(([prodId, totals]) => {
-      const prod = productosMap.get(prodId);
-      csvRows.push([`"${prod?.nombre || 'N/A'}"`, totals.entregados.toString(), totals.recibidos.toString(), totals.balance.toString()]);
-    });
-    csvRows.push([]);
-    csvRows.push(['DETALLE POR CLIENTE']);
     const headers = ['Cliente', 'Dirección'];
     if (showRemitosColumn) headers.push('Remitos');
     headers.push('Entregados (Detalle)', 'Recibidos (Detalle)', 'Balance (Detalle)');
-    csvRows.push(headers);
+
+    const rows: unknown[][] = [];
+
+    (Object.entries(periodTotalsByProduct) as [string, { entregados: number; recibidos: number; balance: number }][]).forEach(([prodId, totals]) => {
+      const prod = productosMap.get(prodId);
+      rows.push([`RESUMEN: ${prod?.nombre || 'N/A'}`, '', ...(showRemitosColumn ? [''] : []), totals.entregados, totals.recibidos, totals.balance]);
+    });
 
     balanceData.forEach(d => {
       const entregadosDetalle = (Object.entries(d.detalles) as [string, { entregados: number; recibidos: number }][])
@@ -678,18 +640,13 @@ const RemitosView: React.FC<RemitosViewProps> = ({
         .filter(Boolean)
         .join(' | ');
 
-      const row = [`"${d.cliente?.nombre || 'N/A'}"`, `"${d.cliente?.sucursales[0]?.direccion || ''}"`];
-      if (showRemitosColumn) row.push(d.remitosCount.toString());
-      row.push(`"${entregadosDetalle || '0'}"`, `"${recibidosDetalle || '0'}"`, `"${balanceDetalle || '0'}"`);
-      csvRows.push(row);
+      const row: unknown[] = [d.cliente?.nombre || 'N/A', d.cliente?.sucursales[0]?.direccion || ''];
+      if (showRemitosColumn) row.push(d.remitosCount);
+      row.push(entregadosDetalle || '0', recibidosDetalle || '0', balanceDetalle || '0');
+      rows.push(row);
     });
 
-    const csv = csvRows.map(row => row.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `balance_envases_${dateFilter.from || 'inicio'}_${dateFilter.to || 'fin'}.csv`;
-    link.click();
+    exportToCsv(`balance_envases_${dateFilter.from || 'inicio'}_${dateFilter.to || 'fin'}.csv`, headers, rows);
   };
 
   if (isFormOpen) {

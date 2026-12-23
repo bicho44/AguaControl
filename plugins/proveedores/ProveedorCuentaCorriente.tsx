@@ -21,6 +21,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { PagoProveedorModal } from './PagoProveedorModal';
 import { FacturaPreviewModal } from './FacturaPreviewModal';
 import { formatFacturaNumber } from './FacturasList';
+import { getLocalDateString } from '../../utils/dateUtils';
 import dv from '../../src/shared/ui/DataView.module.css';
 import styles from './Proveedores.module.css';
 
@@ -43,8 +44,8 @@ export const ProveedorCuentaCorriente: React.FC<{
         puntoVenta: 0,
         numeroComprobante: 0,
         tipoComprobante: 'A',
-        fechaEmision: new Date().toISOString().split('T')[0],
-        fechaVencimiento: new Date().toISOString().split('T')[0],
+        fechaEmision: getLocalDateString(),
+        fechaVencimiento: getLocalDateString(),
         subtotalNeto: 0,
         importeIva: 0,
         alicuotaIva: 21,
@@ -155,9 +156,9 @@ export const ProveedorCuentaCorriente: React.FC<{
                         numeroComprobante: extractedData.numeroComprobante || 0,
                         tipoComprobante: extractedData.tipoComprobante || 'A',
                         fechaEmision:
-                            extractedData.fechaEmision || new Date().toISOString().split('T')[0],
+                            extractedData.fechaEmision || getLocalDateString(),
                         fechaVencimiento:
-                            extractedData.fechaVencimiento || new Date().toISOString().split('T')[0],
+                            extractedData.fechaVencimiento || getLocalDateString(),
                         subtotalNeto: extractedData.subtotalNeto || 0,
                         importeIva: extractedData.importeIva || 0,
                         alicuotaIva: extractedData.alicuotaIva || 21,
@@ -207,8 +208,8 @@ export const ProveedorCuentaCorriente: React.FC<{
                 puntoVenta: 0,
                 numeroComprobante: 0,
                 tipoComprobante: 'A',
-                fechaEmision: new Date().toISOString().split('T')[0],
-                fechaVencimiento: new Date().toISOString().split('T')[0],
+                fechaEmision: getLocalDateString(),
+                fechaVencimiento: getLocalDateString(),
                 subtotalNeto: 0,
                 importeIva: 0,
                 alicuotaIva: 21,

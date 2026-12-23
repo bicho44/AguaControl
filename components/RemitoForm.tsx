@@ -22,7 +22,7 @@ import SearchableSelect from './SearchableSelect';
 import { Button, Input, Select } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './RemitoForm.module.css';
-import { formatCurrency } from '../src/shared/utils';
+import { formatCurrency, getNextRemitoNumber } from '../src/shared/utils';
 import { useNotification } from '../context/NotificationContext';
 import QuickClientModal from './QuickClientModal';
 import { getPendingFacturas, FacturaPendiente } from '../utils/invoiceUtils';
@@ -168,10 +168,7 @@ const RemitoForm: React.FC<RemitoFormProps> = ({
 
   useEffect(() => {
     if (isNew && formData.puntoVenta && !formData.numero) {
-      const remitosMismoPto = remitos.filter(r => r.puntoVenta === formData.puntoVenta);
-      const usedNumbers = new Set<number>(remitosMismoPto.map(r => parseInt(r.numero) || 0));
-      let nextNum = usedNumbers.size > 0 ? Math.max(...Array.from(usedNumbers)) + 1 : 1;
-      while (usedNumbers.has(nextNum)) nextNum++;
+      const nextNum = getNextRemitoNumber(remitos, formData.puntoVenta);
       setFormData(prev => ({ ...prev, numero: nextNum.toString() }));
     }
   }, [formData.puntoVenta, isNew, remitos, formData.numero]);

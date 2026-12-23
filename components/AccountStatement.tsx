@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, ChevronUp, FileText, Receipt, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { EstadoFactura, Factura, Remito, RegistroPago, Producto, Cliente } from '../types';
-import { formatCurrency } from '../src/shared/utils';
+import { formatCurrency, formatFacturaNumber } from '../src/shared/utils';
+import { formatDate } from '../utils/dateUtils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './AccountStatement.module.css';
 
@@ -30,10 +32,10 @@ const TransactionRow: React.FC<TransactionRowProps> = ({ item, type, payments, t
           <div style={{ minWidth: 0 }}>
             <div className={dv.primaryCell}>
               {type === 'factura'
-                ? `Factura ${item.puntoVenta !== undefined && item.numeroComprobante !== undefined ? `${item.puntoVenta.toString().padStart(4, '0')}-${item.numeroComprobante.toString().padStart(8, '0')}` : (item.numero || 'S/N')}`
+                ? `Factura ${formatFacturaNumber(item)}`
                 : `Remito ${item.puntoVenta}-${item.numero}`}
             </div>
-            <div className={dv.mutedCell}>{new Date(item.fecha + 'T00:00:00').toLocaleDateString()}</div>
+            <div className={dv.mutedCell}>{formatDate(item.fecha)}</div>
           </div>
         </div>
 
@@ -67,7 +69,7 @@ const TransactionRow: React.FC<TransactionRowProps> = ({ item, type, payments, t
                 <div key={idx} className={styles.payRow}>
                   <span>
                     <span className={styles.dot} />
-                    {new Date(p.fecha + 'T00:00:00').toLocaleDateString()} — {p.metodo}
+                    {formatDate(p.fecha)} — {p.metodo}
                   </span>
                   <strong>+{formatCurrency(p.monto)}</strong>
                 </div>
@@ -102,14 +104,7 @@ export const AccountStatement: React.FC<AccountStatementProps> = ({
   showTitle = true,
 }) => {
   const productosMap = new Map(productos.map(p => [p.id, p]));
-  const preciosEspecialesMap = new Map(cliente.preciosEspeciales?.map(p => [p.productoId, p.precio]));
-
-  const getRemitoTotal = (r: Remito) => r.movimientos.reduce((sum: number, mov: any) => {
-    const prod = productosMap.get(mov.productoId);
-    if (!prod) return sum;
-    const precio = mov.precioUnitario ?? preciosEspecialesMap.get(mov.productoId) ?? prod.precio;
-    return sum + mov.entregados * precio;
-  }, 0);
+  const getRemitoTotal = (r: Remito) => calculateRemitoTotal(r, [cliente], [], productosMap);
 
   const timelineItems = [
     ...facturas.filter(f => f.clienteId === cliente.id).map(f => ({ ...f, _type: 'factura' as const, _total: f.monto })),

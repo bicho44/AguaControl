@@ -38,6 +38,7 @@ import { Button, Card } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './DashboardView.module.css';
 import { formatCurrency } from '../src/shared/utils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 import {
   Remito,
   Producto,
@@ -508,20 +509,13 @@ const ExternalVendorDashboard: React.FC<{
     });
 
     misRemitos.forEach(r => {
-      let totalRemito = 0;
+      const totalRemito = calculateRemitoTotal(r, [], [user], productosMap);
       const rDate = r.fecha.split('T')[0];
-      const defaultPriceType = user.tipo === TipoVendedor.EXTERNO ? 'reventa' : 'lista';
       r.movimientos.forEach(m => {
         const prod = productosMap.get(m.productoId);
-        if (prod) {
-          const precioEsp = user.preciosEspeciales?.find(p => p.productoId === m.productoId)?.precio;
-          const precioSugerido = defaultPriceType === 'reventa' ? (prod.precioReventa || prod.precio) : prod.precio;
-          const precioFinal = m.precioUnitario || precioEsp || precioSugerido;
-          totalRemito += m.entregados * precioFinal;
-          if (prod.tipo === TipoProducto.RETORNABLE) {
-            if (rDate === todayStr) hoy[prod.nombre] = (hoy[prod.nombre] || 0) + m.entregados;
-            if (rDate === yesterdayStr) ayer[prod.nombre] = (ayer[prod.nombre] || 0) + m.entregados;
-          }
+        if (prod && prod.tipo === TipoProducto.RETORNABLE) {
+          if (rDate === todayStr) hoy[prod.nombre] = (hoy[prod.nombre] || 0) + m.entregados;
+          if (rDate === yesterdayStr) ayer[prod.nombre] = (ayer[prod.nombre] || 0) + m.entregados;
         }
       });
       comprado += totalRemito;

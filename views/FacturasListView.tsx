@@ -16,17 +16,12 @@ import Modal from '../components/Modal';
 import { Button, Card, Input, Select } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './FacturacionView.module.css';
-import { formatCurrency } from '../src/shared/utils';
+import { formatCurrency, formatFacturaNumber } from '../src/shared/utils';
 import { useNotification } from '../context/NotificationContext';
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
 import { getLocalDateString } from '../utils/dateUtils';
 
-export const getFormatNro = (f: Factura) => {
-  if (f.puntoVenta !== undefined && f.numeroComprobante !== undefined) {
-    return `${f.puntoVenta.toString().padStart(4, '0')}-${f.numeroComprobante.toString().padStart(8, '0')}`;
-  }
-  return f.numero || 'S/N';
-};
+export const getFormatNro = (f: Factura) => formatFacturaNumber(f);
 
 interface FacturasListViewProps {
   facturas: Factura[];

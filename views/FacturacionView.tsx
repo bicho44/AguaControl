@@ -16,9 +16,10 @@ import Modal from '../components/Modal';
 import { Button, Card, Input, Select } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './FacturacionView.module.css';
-import { formatCurrency } from '../src/shared/utils';
+import { formatCurrency, getNextFacturaSequence } from '../src/shared/utils';
 import { useNotification } from '../context/NotificationContext';
 import { getLocalDateString } from '../utils/dateUtils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 import LiquidacionAbonosView from './LiquidacionAbonosView';
 import { getFormatNro } from './FacturasListView';
 
@@ -172,17 +173,10 @@ const FacturacionView: React.FC<FacturacionViewProps> = ({
       .sort((a, b) => sortOrder === 'deuda' ? b.deudaTotal - a.deudaTotal : a.cliente.nombre.localeCompare(b.cliente.nombre));
   }, [clientes, facturas, registrosPago, clientSearchTerm, sortOrder]);
 
-  const getRemitoTotal = useCallback((remito: Remito) => {
-    if (remito.esAjuste) return 0;
-    const cliente = clientesMap.get(remito.clienteId);
-    const preciosEspecialesMap = new Map(cliente?.preciosEspeciales?.map(p => [p.productoId, p.precio]));
-    return remito.movimientos.reduce((sum, mov) => {
-      const prod = productosMap.get(mov.productoId);
-      if (!prod) return sum;
-      const precio = mov.precioUnitario ?? preciosEspecialesMap.get(mov.productoId) ?? prod.precio;
-      return sum + mov.entregados * precio;
-    }, 0);
-  }, [productosMap, clientesMap]);
+  const getRemitoTotal = useCallback(
+    (remito: Remito) => calculateRemitoTotal(remito, clientes, [], productosMap),
+    [productosMap, clientes]
+  );
 
   const clienteData = useMemo(() => {
     if (!selectedClienteId) return null;
@@ -214,11 +208,7 @@ const FacturacionView: React.FC<FacturacionViewProps> = ({
     return { remitosPendientes: rems, facturasCliente: facts, totalDeuda, tieneAbonos };
   }, [selectedClienteId, remitos, facturas, registrosPago, startDate, endDate, contratos]);
 
-  const maxFacturas = useMemo(() => {
-    const lastPv = facturas.length > 0 ? facturas[facturas.length - 1].puntoVenta || 1 : 1;
-    const fncs = facturas.filter(f => f.puntoVenta === lastPv).map(f => f.numeroComprobante || 0);
-    return { pv: lastPv, nc: fncs.length > 0 ? Math.max(...fncs) + 1 : 1 };
-  }, [facturas]);
+  const maxFacturas = useMemo(() => getNextFacturaSequence(facturas), [facturas]);
 
   useEffect(() => {
     if (puntoVenta === '' && numeroComprobante === '') {

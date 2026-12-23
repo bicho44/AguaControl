@@ -14,7 +14,7 @@ import {
 import { Button, Card, Input, Select } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
 import styles from './FacturacionView.module.css';
-import { formatCurrency } from '../src/shared/utils';
+import { formatCurrency, getNextFacturaSequence } from '../src/shared/utils';
 import { useNotification } from '../context/NotificationContext';
 import { getLocalDateString } from '../utils/dateUtils';
 
@@ -62,11 +62,7 @@ const LiquidacionAbonosView: React.FC<LiquidacionAbonosViewProps> = ({
   const [numeroComprobante, setNumeroComprobante] = useState<number | ''>('');
   const { showNotification } = useNotification();
 
-  const maxFacturas = useMemo(() => {
-    const lastPv = facturas.length > 0 ? facturas[facturas.length - 1].puntoVenta || 1 : 1;
-    const fncs = facturas.filter(f => f.puntoVenta === lastPv).map(f => f.numeroComprobante || 0);
-    return { pv: lastPv, nc: fncs.length > 0 ? Math.max(...fncs) + 1 : 1 };
-  }, [facturas]);
+  const maxFacturas = useMemo(() => getNextFacturaSequence(facturas), [facturas]);
 
   React.useEffect(() => {
     if (puntoVenta === '' && numeroComprobante === '') {

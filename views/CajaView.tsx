@@ -23,6 +23,7 @@ import { useNotification } from '../context/NotificationContext';
 import CajaUnifiedForm from '../components/CajaUnifiedForm';
 import RemitoForm from '../components/RemitoForm';
 import { getLocalDateString } from '../utils/dateUtils';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 import MarkdownPreview from '../components/ui/MarkdownPreview';
 
 interface CajaViewProps {
@@ -93,26 +94,10 @@ const CajaView: React.FC<CajaViewProps> = ({
   const facturasMap = useMemo(() => new Map(facturas.map(f => [f.id, f])), [facturas]);
   const productosMap = useMemo(() => new Map(productos.map(p => [p.id, p])), [productos]);
 
-  const getRemitoTotal = useCallback((r: Remito) => {
-    if (r.esAjuste) return 0;
-    let total = 0;
-    const defaultPriceType = r.vendedorId && vendedores.find(v => v.id === r.vendedorId)?.tipo === TipoVendedor.EXTERNO
-      ? 'reventa'
-      : 'lista';
-
-    r.movimientos?.forEach(m => {
-      const p = productosMap.get(m.productoId);
-      if (p) {
-        const precioEsp = r.clienteId
-          ? clientes.find(c => c.id === r.clienteId)?.preciosEspeciales?.find(pe => pe.productoId === m.productoId)?.precio
-          : undefined;
-        const precioSugerido = defaultPriceType === 'reventa' ? (p.precioReventa || p.precio) : p.precio;
-        const precioFinal = m.precioUnitario || precioEsp || precioSugerido;
-        total += m.entregados * precioFinal;
-      }
-    });
-    return total;
-  }, [productosMap, vendedores, clientes]);
+  const getRemitoTotal = useCallback(
+    (r: Remito) => calculateRemitoTotal(r, clientes, vendedores, productosMap),
+    [productosMap, vendedores, clientes]
+  );
 
   const handleAddQuickClient = async (clienteData: any) => {
     try {

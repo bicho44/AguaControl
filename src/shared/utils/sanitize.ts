@@ -30,3 +30,15 @@ export const cleanPayload = <T>(value: T): T => {
 
 /** Backwards-compatible alias for cleanPayload. */
 export const cleanUndefineds = cleanPayload;
+
+/** Strips all non-digit characters from a CUIT/CUIL string. */
+export const sanitizeCuit = (value: string = ''): string => value.replace(/\D/g, '');
+
+/** Formats an 11-digit CUIT/CUIL string as `XX-XXXXXXXX-X`. */
+export const formatCuit = (value: string = ''): string => {
+  const digits = sanitizeCuit(value).slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 10) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}-${digits.slice(2, 10)}-${digits.slice(10)}`;
+};
+

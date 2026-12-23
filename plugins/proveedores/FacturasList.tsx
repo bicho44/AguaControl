@@ -2,7 +2,12 @@ import React, { useState, useMemo } from 'react';
 import { Eye, Edit, Trash2, CheckCircle2, FileDown, Plus, X } from 'lucide-react';
 import { useDataStore } from '../../hooks/useDataStore';
 import { Button, Card, Input, Select } from '../../src/shared/ui';
-import { formatCurrency } from '../../src/shared/utils/format';
+import {
+  addBrandLogoToPdf,
+  exportToCsv,
+  formatCurrency,
+  formatFacturaNumber as sharedFormatFacturaNumber,
+} from '../../src/shared/utils';
 import SearchableSelect from '../../components/SearchableSelect';
 import Modal from '../../components/Modal';
 import { FacturaProveedor, EstadoFacturaProveedor } from '../../types';
@@ -18,12 +23,7 @@ import 'jspdf-autotable';
 import dv from '../../src/shared/ui/DataView.module.css';
 import styles from './Proveedores.module.css';
 
-export const formatFacturaNumber = (f: Partial<FacturaProveedor>) => {
-    if (f.puntoVenta !== undefined && f.numeroComprobante !== undefined) {
-        return `${f.puntoVenta.toString().padStart(4, '0')}-${f.numeroComprobante.toString().padStart(8, '0')}`;
-    }
-    return f.numero || 'S/N';
-};
+export const formatFacturaNumber = (f: Partial<FacturaProveedor>) => sharedFormatFacturaNumber(f);
 
 export const FacturasList: React.FC<{ pendingOnly?: boolean }> = ({ pendingOnly = false }) => {
     const { facturasProveedor, proveedores, empresaSettings } = useDataStore();
@@ -273,7 +273,7 @@ export const FacturasList: React.FC<{ pendingOnly?: boolean }> = ({ pendingOnly 
             'Percepciones',
             'Total',
             'Estado',
-        ].join(',');
+        ];
 
         const facturasSorted = [...filteredFacturas].sort((a, b) => {
             const provA = (proveedores.find((p) => p.id === a.proveedorId)?.nombre || '').trim().toLowerCase();
@@ -298,22 +298,10 @@ export const FacturasList: React.FC<{ pendingOnly?: boolean }> = ({ pendingOnly 
                 f.percepciones || 0,
                 f.total || 0,
                 f.estado || '',
-            ]
-                .map((val) => `"${val}"`)
-                .join(',');
+            ];
         });
 
-        const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
-        const encodedUri = encodeURI(csvContent);
-        const link = document.createElement('a');
-        link.setAttribute('href', encodedUri);
-        link.setAttribute(
-            'download',
-            `informe_contador_facturas_${new Date().toISOString().split('T')[0]}.csv`
-        );
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        exportToCsv(`informe_contador_facturas_${getLocalDateString()}.csv`, headers, rows);
     };
 
     const handleExportPDF = () => {
@@ -323,27 +311,7 @@ export const FacturasList: React.FC<{ pendingOnly?: boolean }> = ({ pendingOnly 
         }
 
         const pdf = new jsPDF();
-
-        if (empresaSettings.logo) {
-            try {
-                const imgProps = pdf.getImageProperties(empresaSettings.logo);
-                const maxWidth = 40;
-                const maxHeight = 25;
-                const ratio = imgProps.width / imgProps.height;
-
-                let imgWidth = maxWidth;
-                let imgHeight = maxWidth / ratio;
-
-                if (imgHeight > maxHeight) {
-                    imgHeight = maxHeight;
-                    imgWidth = maxHeight * ratio;
-                }
-
-                pdf.addImage(empresaSettings.logo, 'PNG', 196 - imgWidth, 10, imgWidth, imgHeight);
-            } catch (e) {
-                console.error('Error adding logo to PDF', e);
-            }
-        }
+        addBrandLogoToPdf(pdf, empresaSettings.logo);
 
         pdf.setFontSize(22);
         pdf.setTextColor(0, 102, 204);
@@ -511,7 +479,7 @@ export const FacturasList: React.FC<{ pendingOnly?: boolean }> = ({ pendingOnly 
             pdf.text(`TOTAL GENERAL: $${grandTotalTotal.toFixed(2)}`, 14, currentY);
         }
 
-        pdf.save(`informe_facturas_agrupado_${new Date().toISOString().split('T')[0]}.pdf`);
+        pdf.save(`informe_facturas_agrupado_${getLocalDateString()}.pdf`);
     };
 
     const estadoBadgeClass = (estado: EstadoFacturaProveedor) => {

@@ -23,6 +23,7 @@ import { useNotification } from '../context/NotificationContext';
 import SearchableSelect from '../components/SearchableSelect';
 import CajaUnifiedForm from '../components/CajaUnifiedForm';
 import RemitoForm from '../components/RemitoForm';
+import { calculateRemitoTotal } from '../utils/salesUtils';
 
 interface UsuariosViewProps {
   usuarios: Usuario[];
@@ -284,7 +285,7 @@ const VendorAccountModal: React.FC<{
   const { saldoPendiente, historial } = useMemo(() => {
     const misVentas = ventas.filter(v => v.vendedorId === user.id && !v.clienteId);
     const misRemitos = remitos.filter(r => r.vendedorId === user.id && !r.clienteId && !r.esAjuste);
-    const misPagos = pagos.filter(p => p.vendedorId === user.id);
+    const misPagos = pagos.filter(p => p.vendedorId === user.id && !p.clienteId);
     const misGastos = gastos.filter(g => g.vendedorId === user.id);
 
     let comprado = 0;
@@ -299,7 +300,7 @@ const VendorAccountModal: React.FC<{
           const precioEsp = user.preciosEspeciales?.find(p => p.productoId === m.productoId)?.precio;
           const precioFinal = (m.precioUnitario !== undefined && m.precioUnitario !== null)
             ? m.precioUnitario
-            : (precioEsp || prod.precioReventa || prod.precio);
+            : (precioEsp ?? prod.precioReventa ?? prod.precio);
           totalVenta += m.cantidad * precioFinal;
         }
       });
@@ -316,17 +317,7 @@ const VendorAccountModal: React.FC<{
     });
 
     misRemitos.forEach(r => {
-      let totalRemito = 0;
-      const defaultPriceType = user.tipo === TipoVendedor.EXTERNO ? 'reventa' : 'lista';
-      r.movimientos.forEach(m => {
-        const prod = productosMap.get(m.productoId);
-        if (prod) {
-          const precioEsp = user.preciosEspeciales?.find(p => p.productoId === m.productoId)?.precio;
-          const precioSugerido = defaultPriceType === 'reventa' ? (prod.precioReventa || prod.precio) : prod.precio;
-          const precioFinal = m.precioUnitario || precioEsp || precioSugerido;
-          totalRemito += m.entregados * precioFinal;
-        }
-      });
+      const totalRemito = calculateRemitoTotal(r, [], [user], productosMap);
       comprado += totalRemito;
       historialCombinado.push({
         id: r.id,
