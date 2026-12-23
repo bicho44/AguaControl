@@ -85,9 +85,15 @@ async function verifyFirebaseIdToken(idToken: string, firebaseWebApiKey: string)
   return Array.isArray(payload?.users) && payload.users.length > 0 && !payload.users[0].disabled;
 }
 
+interface MediaItem {
+  fileBase64: string;
+  mimeType: string;
+}
+
+const MAX_PAGES = 3;
+
 async function runGeminiOcr(
-  fileBase64: string,
-  mimeType: string,
+  items: MediaItem[],
   apiKey: string,
   model: string
 ): Promise<string> {
@@ -98,7 +104,9 @@ async function runGeminiOcr(
       {
         role: 'user',
         parts: [
-          { inlineData: { mimeType, data: fileBase64 } },
+          ...items.map((item) => ({
+            inlineData: { mimeType: item.mimeType, data: item.fileBase64 },
+          })),
           { text: FACTURA_PROMPT },
         ],
       },
@@ -111,8 +119,7 @@ async function runGeminiOcr(
 }
 
 async function runOpenAiCompatibleOcr(
-  fileBase64: string,
-  mimeType: string,
+  items: MediaItem[],
   baseUrl: string,
   model: string,
   apiKey?: string
@@ -125,7 +132,14 @@ async function runOpenAiCompatibleOcr(
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
-  const dataUrl = `data:${mimeType};base64,${fileBase64}`;
+  const contentParts: Array<Record<string, unknown>> = [
+    { type: 'text', text: FACTURA_PROMPT },
+    ...items.map((item) => ({
+      type: 'image_url',
+      image_url: { url: `data:${item.mimeType};base64,${item.fileBase64}` },
+    })),
+  ];
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers,
@@ -136,10 +150,7 @@ async function runOpenAiCompatibleOcr(
       messages: [
         {
           role: 'user',
-          content: [
-            { type: 'text', text: FACTURA_PROMPT },
-            { type: 'image_url', image_url: { url: dataUrl } },
-          ],
+          content: contentParts,
         },
       ],
     }),
@@ -230,31 +241,67 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  const { fileBase64, mimeType, ocrConfig } = (req.body || {}) as {
+  const { fileBase64, mimeType, pages, ocrConfig } = (req.body || {}) as {
     fileBase64?: unknown;
     mimeType?: unknown;
+    pages?: unknown;
     ocrConfig?: IncomingOcrConfig;
   };
 
-  if (typeof fileBase64 !== 'string' || !fileBase64 || typeof mimeType !== 'string' || !mimeType) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Los campos fileBase64 y mimeType son obligatorios.',
-      },
-    });
+  let mediaItems: MediaItem[];
+  if (Array.isArray(pages) && pages.length > 0) {
+    if (pages.length > MAX_PAGES) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: `Se permiten hasta ${MAX_PAGES} páginas por comprobante.`,
+        },
+      });
+    }
+    const parsedPages: MediaItem[] = [];
+    for (const p of pages) {
+      if (
+        !p ||
+        typeof p !== 'object' ||
+        typeof (p as any).fileBase64 !== 'string' ||
+        !(p as any).fileBase64 ||
+        typeof (p as any).mimeType !== 'string' ||
+        !ALLOWED_MIME_TYPES.has((p as any).mimeType)
+      ) {
+        return res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Cada página debe incluir fileBase64 y un mimeType soportado (JPEG, PNG, WEBP o PDF).',
+          },
+        });
+      }
+      parsedPages.push({ fileBase64: (p as any).fileBase64, mimeType: (p as any).mimeType });
+    }
+    mediaItems = parsedPages;
+  } else {
+    if (typeof fileBase64 !== 'string' || !fileBase64 || typeof mimeType !== 'string' || !mimeType) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Los campos fileBase64 y mimeType son obligatorios.',
+        },
+      });
+    }
+
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Tipo de archivo no soportado. Permitidos: JPEG, PNG, WEBP o PDF.',
+        },
+      });
+    }
+
+    mediaItems = [{ fileBase64, mimeType }];
   }
 
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Tipo de archivo no soportado. Permitidos: JPEG, PNG, WEBP o PDF.',
-      },
-    });
-  }
-
-  if (fileBase64.length > MAX_BASE64_LENGTH) {
+  const totalBase64Length = mediaItems.reduce((sum, item) => sum + item.fileBase64.length, 0);
+  if (totalBase64Length > MAX_BASE64_LENGTH) {
     return res.status(413).json({
       error: {
         code: 'PAYLOAD_TOO_LARGE',
@@ -300,7 +347,7 @@ export default async function handler(req: any, res: any) {
         });
       }
 
-      text = await runOpenAiCompatibleOcr(fileBase64, mimeType, baseUrl, model, apiKey || undefined);
+      text = await runOpenAiCompatibleOcr(mediaItems, baseUrl, model, apiKey || undefined);
     } else {
       const apiKey = String(ocrConfig?.apiKey || process.env.GEMINI_API_KEY || '').trim();
       const model = String(ocrConfig?.model || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
@@ -314,7 +361,7 @@ export default async function handler(req: any, res: any) {
         });
       }
 
-      text = await runGeminiOcr(fileBase64, mimeType, apiKey, model);
+      text = await runGeminiOcr(mediaItems, apiKey, model);
     }
 
     if (!text) {

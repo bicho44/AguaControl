@@ -1,11 +1,13 @@
 import { apiFetch, ApiError } from '../../src/core/api/client';
 import { OcrConfig, normalizeOcrConfig } from './ocrConfig';
+import { convertPdfBase64ToImages } from './pdfToImages';
 
 /**
  * Envía el comprobante al proxy server-side `/api/v1/ocr/factura` usando el
- * ID Token de Firebase del usuario autenticado. Soporta Gemini por defecto o
- * cualquier proveedor compatible con OpenAI Vision (Grok, Qwen, Llama,
- * OpenRouter, Ollama local, etc.) configurado en los ajustes del plugin.
+ * ID Token de Firebase del usuario autenticado. Soporta Gemini por defecto
+ * (con PDF nativo) o cualquier proveedor compatible con OpenAI Vision (Grok,
+ * Qwen, Llama, OpenRouter, Ollama local, etc.) convirtiendo PDFs a JPEG en el
+ * navegador cuando el proveedor no acepta PDF directamente.
  */
 export async function extractFacturaData(
   fileBase64: string,
@@ -18,9 +20,19 @@ export async function extractFacturaData(
   }
 
   const normalizedConfig = ocrConfig ? normalizeOcrConfig(ocrConfig) : undefined;
+  let effectiveBase64 = fileBase64;
+  let effectiveMimeType = mimeType;
+  let pages: Array<{ fileBase64: string; mimeType: string }> | undefined;
+
+  if (mimeType === 'application/pdf' && normalizedConfig?.provider === 'openai_compatible') {
+    pages = await convertPdfBase64ToImages(fileBase64);
+    effectiveBase64 = pages[0].fileBase64;
+    effectiveMimeType = pages[0].mimeType;
+  }
+
   const payload = normalizedConfig
-    ? { fileBase64, mimeType, ocrConfig: normalizedConfig }
-    : { fileBase64, mimeType };
+    ? { fileBase64: effectiveBase64, mimeType: effectiveMimeType, ...(pages ? { pages } : {}), ocrConfig: normalizedConfig }
+    : { fileBase64: effectiveBase64, mimeType: effectiveMimeType };
 
   try {
     const response = await apiFetch<{ data: any }>('/ocr/factura', {

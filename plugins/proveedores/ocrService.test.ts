@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractFacturaData } from './ocrService';
 import { apiFetch, ApiError } from '../../src/core/api/client';
+import { convertPdfBase64ToImages } from './pdfToImages';
 
 vi.mock('../../src/core/api/client', async () => {
   const actual = await vi.importActual<typeof import('../../src/core/api/client')>(
@@ -11,6 +12,10 @@ vi.mock('../../src/core/api/client', async () => {
     apiFetch: vi.fn(),
   };
 });
+
+vi.mock('./pdfToImages', () => ({
+  convertPdfBase64ToImages: vi.fn(),
+}));
 
 describe('ocrService (proxy /api/v1/ocr/factura)', () => {
   beforeEach(() => {
@@ -47,6 +52,7 @@ describe('ocrService (proxy /api/v1/ocr/factura)', () => {
       apiKey: 'sk-test',
     });
 
+    expect(convertPdfBase64ToImages).not.toHaveBeenCalled();
     expect(apiFetch).toHaveBeenCalledWith('/ocr/factura', {
       method: 'POST',
       body: JSON.stringify({
@@ -61,6 +67,63 @@ describe('ocrService (proxy /api/v1/ocr/factura)', () => {
       }),
     });
     expect(result).toEqual(mockData);
+  });
+
+  it('convierte PDF a JPEG cuando el proveedor es openai_compatible', async () => {
+    const rendered = [
+      { fileBase64: 'page1b64', mimeType: 'image/jpeg' as const },
+      { fileBase64: 'page2b64', mimeType: 'image/jpeg' as const },
+    ];
+    vi.mocked(convertPdfBase64ToImages).mockResolvedValue(rendered);
+    vi.mocked(apiFetch).mockResolvedValue({ data: { total: 999 } });
+
+    const result = await extractFacturaData('pdfb64', 'application/pdf', {
+      provider: 'openai_compatible',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      model: 'qwen/qwen3.8-27b',
+      apiKey: 'gsk-test',
+    });
+
+    expect(convertPdfBase64ToImages).toHaveBeenCalledWith('pdfb64');
+    expect(apiFetch).toHaveBeenCalledWith('/ocr/factura', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileBase64: 'page1b64',
+        mimeType: 'image/jpeg',
+        pages: rendered,
+        ocrConfig: {
+          provider: 'openai_compatible',
+          baseUrl: 'https://api.groq.com/openai/v1',
+          model: 'qwen/qwen3.8-27b',
+          apiKey: 'gsk-test',
+        },
+      }),
+    });
+    expect(result).toEqual({ total: 999 });
+  });
+
+  it('envía PDF nativo sin convertir cuando el proveedor es gemini', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ data: { total: 123 } });
+
+    await extractFacturaData('pdfb64', 'application/pdf', {
+      provider: 'gemini',
+      model: 'gemini-3.1-flash-lite',
+    });
+
+    expect(convertPdfBase64ToImages).not.toHaveBeenCalled();
+    expect(apiFetch).toHaveBeenCalledWith('/ocr/factura', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileBase64: 'pdfb64',
+        mimeType: 'application/pdf',
+        ocrConfig: {
+          provider: 'gemini',
+          baseUrl: '',
+          model: 'gemini-3.1-flash-lite',
+          apiKey: '',
+        },
+      }),
+    });
   });
 
   it('mapea 429 del servidor a 429_QUOTA_EXCEEDED', async () => {
