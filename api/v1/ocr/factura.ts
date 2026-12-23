@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 
 const FACTURA_PROMPT = `
-Analiza esta factura de proveedor de Argentina. Extrae los datos en formato JSON:
+Analiza esta factura de proveedor de Argentina. Extrae los datos en formato JSON (sin markdown ni texto adicional):
 - tipoComprobante: (A, B, C, M, X o Ticket)
 - puntoVenta: número entero
 - numeroComprobante: número entero
@@ -30,6 +30,46 @@ const ALLOWED_MIME_TYPES = new Set([
 
 // ~7.5 MB binary payload expressed in base64 characters
 const MAX_BASE64_LENGTH = 10 * 1024 * 1024;
+const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+
+interface IncomingOcrConfig {
+  provider?: 'gemini' | 'openai_compatible';
+  baseUrl?: string;
+  model?: string;
+  apiKey?: string;
+}
+
+function isAllowedBaseUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:') return true;
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isLocalUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
+function extractJsonObject(rawText: string): unknown {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
+  return JSON.parse(candidate);
+}
 
 async function verifyFirebaseIdToken(idToken: string, firebaseWebApiKey: string): Promise<boolean> {
   const response = await fetch(
@@ -45,9 +85,90 @@ async function verifyFirebaseIdToken(idToken: string, firebaseWebApiKey: string)
   return Array.isArray(payload?.users) && payload.users.length > 0 && !payload.users[0].disabled;
 }
 
+async function runGeminiOcr(
+  fileBase64: string,
+  mimeType: string,
+  apiKey: string,
+  model: string
+): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey });
+  const result = await ai.models.generateContent({
+    model,
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType, data: fileBase64 } },
+          { text: FACTURA_PROMPT },
+        ],
+      },
+    ],
+    config: {
+      responseMimeType: 'application/json',
+    },
+  });
+  return result.text || '';
+}
+
+async function runOpenAiCompatibleOcr(
+  fileBase64: string,
+  mimeType: string,
+  baseUrl: string,
+  model: string,
+  apiKey?: string
+): Promise<string> {
+  const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+
+  const dataUrl = `data:${mimeType};base64,${fileBase64}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: FACTURA_PROMPT },
+            { type: 'image_url', image_url: { url: dataUrl } },
+          ],
+        },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    const err = new Error(
+      `Error del proveedor OCR (${response.status}): ${errText.slice(0, 300) || response.statusText}`
+    );
+    (err as any).status = response.status;
+    throw err;
+  }
+
+  const payload = await response.json();
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('\n');
+  }
+  return '';
+}
+
 /**
  * POST /api/v1/ocr/factura
- * Server-side Gemini OCR proxy so GEMINI_API_KEY is never exposed in the client bundle.
+ * Server-side OCR proxy supporting Gemini (default) and any OpenAI-compatible
+ * Vision endpoint (Grok/xAI, Qwen, Llama/Groq, OpenRouter, Ollama local, etc.).
  */
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -109,17 +230,12 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(503).json({
-      error: {
-        code: 'CONFIG_MISSING',
-        message: 'GEMINI_API_KEY no está configurada en el servidor.',
-      },
-    });
-  }
+  const { fileBase64, mimeType, ocrConfig } = (req.body || {}) as {
+    fileBase64?: unknown;
+    mimeType?: unknown;
+    ocrConfig?: IncomingOcrConfig;
+  };
 
-  const { fileBase64, mimeType } = req.body || {};
   if (typeof fileBase64 !== 'string' || !fileBase64 || typeof mimeType !== 'string' || !mimeType) {
     return res.status(400).json({
       error: {
@@ -147,25 +263,60 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const result = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { inlineData: { mimeType, data: fileBase64 } },
-            { text: FACTURA_PROMPT },
-          ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
+  const provider = ocrConfig?.provider === 'openai_compatible' ? 'openai_compatible' : 'gemini';
 
-    const text = result.text;
+  try {
+    let text = '';
+
+    if (provider === 'openai_compatible') {
+      const baseUrl = String(ocrConfig?.baseUrl || process.env.OCR_BASE_URL || '').trim();
+      const model = String(ocrConfig?.model || process.env.OCR_MODEL || '').trim();
+      const apiKey = String(ocrConfig?.apiKey || process.env.OCR_API_KEY || '').trim();
+
+      if (!baseUrl || !isAllowedBaseUrl(baseUrl)) {
+        return res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'URL base de OCR inválida. Usá https:// o http://localhost.',
+          },
+        });
+      }
+
+      if (!model) {
+        return res.status(400).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Indicá el nombre del modelo OCR en la configuración del plugin.',
+          },
+        });
+      }
+
+      if (!apiKey && !isLocalUrl(baseUrl)) {
+        return res.status(503).json({
+          error: {
+            code: 'CONFIG_MISSING',
+            message: 'Falta API Key para el proveedor OCR (configurala en el plugin o en OCR_API_KEY en el servidor).',
+          },
+        });
+      }
+
+      text = await runOpenAiCompatibleOcr(fileBase64, mimeType, baseUrl, model, apiKey || undefined);
+    } else {
+      const apiKey = String(ocrConfig?.apiKey || process.env.GEMINI_API_KEY || '').trim();
+      const model = String(ocrConfig?.model || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+
+      if (!apiKey) {
+        return res.status(503).json({
+          error: {
+            code: 'CONFIG_MISSING',
+            message: 'GEMINI_API_KEY no está configurada en el servidor ni en los ajustes del plugin.',
+          },
+        });
+      }
+
+      text = await runGeminiOcr(fileBase64, mimeType, apiKey, model);
+    }
+
     if (!text) {
       return res.status(502).json({
         error: {
@@ -177,7 +328,7 @@ export default async function handler(req: any, res: any) {
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(text.trim());
+      parsed = extractJsonObject(text);
     } catch {
       return res.status(502).json({
         error: {
@@ -190,7 +341,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ data: parsed });
   } catch (error: any) {
     const message = error?.message || 'No se pudo analizar la factura.';
-    const status = message.includes('429') ? 429 : 502;
+    const status = error?.status === 429 || message.includes('429') ? 429 : 502;
     return res.status(status).json({
       error: {
         code: status === 429 ? 'RATE_LIMITED' : 'UPSTREAM_ERROR',

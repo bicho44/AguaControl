@@ -1,20 +1,31 @@
 import { apiFetch, ApiError } from '../../src/core/api/client';
+import { OcrConfig, normalizeOcrConfig } from './ocrConfig';
 
 /**
  * Envía el comprobante al proxy server-side `/api/v1/ocr/factura` usando el
- * ID Token de Firebase del usuario autenticado. De esta forma la clave
- * `GEMINI_API_KEY` nunca se expone en el bundle del navegador y `@google/genai`
- * no pesa en el chunk de Proveedores.
+ * ID Token de Firebase del usuario autenticado. Soporta Gemini por defecto o
+ * cualquier proveedor compatible con OpenAI Vision (Grok, Qwen, Llama,
+ * OpenRouter, Ollama local, etc.) configurado en los ajustes del plugin.
  */
-export async function extractFacturaData(fileBase64: string, mimeType: string, retries = 3): Promise<any> {
+export async function extractFacturaData(
+  fileBase64: string,
+  mimeType: string,
+  ocrConfig?: Partial<OcrConfig>,
+  retries = 3
+): Promise<any> {
   if (!fileBase64 || !mimeType) {
     throw new Error('Los datos del archivo son obligatorios para analizar la factura.');
   }
 
+  const normalizedConfig = ocrConfig ? normalizeOcrConfig(ocrConfig) : undefined;
+  const payload = normalizedConfig
+    ? { fileBase64, mimeType, ocrConfig: normalizedConfig }
+    : { fileBase64, mimeType };
+
   try {
     const response = await apiFetch<{ data: any }>('/ocr/factura', {
       method: 'POST',
-      body: JSON.stringify({ fileBase64, mimeType }),
+      body: JSON.stringify(payload),
     });
 
     if (!response?.data) {
@@ -32,7 +43,7 @@ export async function extractFacturaData(fileBase64: string, mimeType: string, r
       if (error.status === 503 || error.status === 502) {
         if (retries > 0 && error.message?.toLowerCase().includes('overloaded')) {
           await new Promise(resolve => setTimeout(resolve, 3000));
-          return extractFacturaData(fileBase64, mimeType, retries - 1);
+          return extractFacturaData(fileBase64, mimeType, ocrConfig, retries - 1);
         }
         if (error.message?.toLowerCase().includes('overloaded')) {
           throw new Error('503_OVERLOADED');

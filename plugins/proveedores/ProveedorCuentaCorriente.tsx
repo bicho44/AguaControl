@@ -10,11 +10,13 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useDataStore } from '../../hooks/useDataStore';
+import { getPluginConfig } from '../../src/core/plugins/config';
 import { Button, Card, Input, Select } from '../../src/shared/ui';
 import { formatCurrency } from '../../src/shared/utils/format';
 import { Proveedor, FacturaProveedor, PagoProveedor, EstadoFacturaProveedor } from '../../types';
 import Modal from '../../components/Modal';
 import { extractFacturaData } from './ocrService';
+import { OcrConfig } from './ocrConfig';
 import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { useNotification } from '../../context/NotificationContext';
@@ -29,7 +31,7 @@ export const ProveedorCuentaCorriente: React.FC<{
     proveedor: Proveedor;
     onBack: () => void;
 }> = ({ proveedor, onBack }) => {
-    const { facturasProveedor, pagosProveedor } = useDataStore();
+    const { facturasProveedor, pagosProveedor, empresaSettings } = useDataStore();
     const { showNotification } = useNotification();
 
     const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -148,7 +150,8 @@ export const ProveedorCuentaCorriente: React.FC<{
             reader.onload = async (event) => {
                 try {
                     const base64String = (event.target?.result as string).split(',')[1];
-                    const extractedData = await extractFacturaData(base64String, file.type);
+                    const { ocr } = getPluginConfig<{ ocr?: OcrConfig }>(empresaSettings, 'proveedores');
+                    const extractedData = await extractFacturaData(base64String, file.type, ocr);
 
                     setFormData({
                         ...formData,

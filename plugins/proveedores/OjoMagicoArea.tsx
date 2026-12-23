@@ -1,6 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { UploadCloud, FileText, Camera, X, Check, List, Loader2 } from 'lucide-react';
 import { extractFacturaData } from './ocrService';
+import { OcrConfig } from './ocrConfig';
+import { getPluginConfig } from '../../src/core/plugins/config';
 import { useDataStore } from '../../hooks/useDataStore';
 import { collection, addDoc, updateDoc, doc, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../firebase/config';
@@ -24,7 +26,7 @@ interface QueueItem {
 }
 
 export const OjoMagicoArea: React.FC = () => {
-    const { proveedores, clientes, facturasProveedor } = useDataStore();
+    const { proveedores, clientes, facturasProveedor, empresaSettings } = useDataStore();
     const { showNotification } = useNotification();
 
     const [queue, setQueue] = useState<any[]>([]);
@@ -180,7 +182,8 @@ export const OjoMagicoArea: React.FC = () => {
 
     const processBase64 = async (base64String: string, mimeType: string) => {
         try {
-            const extractedData = await extractFacturaData(base64String, mimeType);
+            const { ocr } = getPluginConfig<{ ocr?: OcrConfig }>(empresaSettings, 'proveedores');
+            const extractedData = await extractFacturaData(base64String, mimeType, ocr);
 
             const tipo = (extractedData.tipoComprobante || 'A') as any;
             const pVenta = extractedData.puntoVenta || 0;

@@ -36,6 +36,33 @@ describe('ocrService (proxy /api/v1/ocr/factura)', () => {
     expect(result).toEqual(mockData);
   });
 
+  it('envía ocrConfig personalizado cuando está configurado en el plugin', async () => {
+    const mockData = { tipoComprobante: 'B', total: 500 };
+    vi.mocked(apiFetch).mockResolvedValue({ data: mockData });
+
+    const result = await extractFacturaData('dummybase64', 'image/png', {
+      provider: 'openai_compatible',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'qwen/qwen2.5-vl-72b-instruct',
+      apiKey: 'sk-test',
+    });
+
+    expect(apiFetch).toHaveBeenCalledWith('/ocr/factura', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileBase64: 'dummybase64',
+        mimeType: 'image/png',
+        ocrConfig: {
+          provider: 'openai_compatible',
+          baseUrl: 'https://openrouter.ai/api/v1',
+          model: 'qwen/qwen2.5-vl-72b-instruct',
+          apiKey: 'sk-test',
+        },
+      }),
+    });
+    expect(result).toEqual(mockData);
+  });
+
   it('mapea 429 del servidor a 429_QUOTA_EXCEEDED', async () => {
     vi.mocked(apiFetch).mockRejectedValue(
       new ApiError(429, { code: 'RATE_LIMITED', message: 'Quota exceeded' })

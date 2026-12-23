@@ -62,6 +62,23 @@ const ViewLoadingFallback: React.FC = () => (
   <div className={styles.loading}>Cargando vista...</div>
 );
 
+const DataLoadingSkeleton: React.FC = () => (
+  <div className={styles.skeletonContainer} role="status" aria-live="polite" aria-label="Cargando datos">
+    <div className={styles.skeletonStatus}>Sincronizando datos con la base...</div>
+    <div className={styles.skeletonGrid}>
+      <div className={styles.skeletonCard} />
+      <div className={styles.skeletonCard} />
+      <div className={styles.skeletonCard} />
+    </div>
+    <div className={styles.skeletonRows}>
+      <div className={styles.skeletonRow} />
+      <div className={styles.skeletonRow} />
+      <div className={styles.skeletonRow} />
+      <div className={styles.skeletonRow} />
+    </div>
+  </div>
+);
+
 const NotificationContainer: React.FC = () => {
   const { notifications, removeNotification } = useNotification();
 
@@ -496,9 +513,13 @@ function AppContent() {
         </header>
 
         <main id="main-content" className={`${styles.main} mobile-safe-main`}>
-          <Suspense fallback={<ViewLoadingFallback />}>
-            {renderView()}
-          </Suspense>
+          {dataStore.isLoadingData ? (
+            <DataLoadingSkeleton />
+          ) : (
+            <Suspense fallback={<ViewLoadingFallback />}>
+              {renderView()}
+            </Suspense>
+          )}
         </main>
       </div>
 

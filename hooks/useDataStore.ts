@@ -105,6 +105,7 @@ const useDataStoreInternal = () => {
         nombre: 'Distribuidora Aguas Puras',
         nombreFantasia: 'Aguas Puras'
     });
+    const [isLoadingData, setIsLoadingData] = useState(false);
 
     // --- LOGGER ---
     const addLog = useCallback(async (logData: Omit<LogEntry, 'id' | 'timestamp'>) => {
@@ -148,6 +149,7 @@ const useDataStoreInternal = () => {
             setCierresPlanta([]);
             setCausasRecambio([]);
             setLogs([]);
+            setIsLoadingData(false);
             return;
         }
 
@@ -156,52 +158,99 @@ const useDataStoreInternal = () => {
         const isSoplador = user.rol === Rol.SOPLADOR;
         const isCliente = user.rol === Rol.CLIENTE;
 
+        let active = true;
+        const expectedKeys: string[] = [];
+        const settledKeys = new Set<string>();
+        const registerKey = (key: string) => {
+            expectedKeys.push(key);
+            return () => {
+                if (!active) return;
+                settledKeys.add(key);
+                if (settledKeys.size >= expectedKeys.length) {
+                    setIsLoadingData(false);
+                }
+            };
+        };
+        const handleError = (key: string, done: () => void) => (error: unknown) => {
+            console.error(`Error escuchando ${key}:`, error);
+            done();
+        };
+
+        setIsLoadingData(true);
         const unsub: Array<() => void> = [];
 
         if (isAdmin || isRepartidor || isSoplador || isCliente) {
+            const done = registerKey('productos');
             unsub.push(
-                onSnapshot(collection(db, 'productos'), (s) => setProductos(s.docs.map(d => ({ id: d.id, ...d.data() } as Producto))))
+                onSnapshot(
+                    collection(db, 'productos'),
+                    (s) => { setProductos(s.docs.map(d => ({ id: d.id, ...d.data() } as Producto))); done(); },
+                    handleError('productos', done)
+                )
             );
         }
 
         if (isAdmin || isRepartidor) {
+            const dRem = registerKey('remitos');
+            const dCli = registerKey('clientes');
+            const dPag = registerKey('registrosPago');
+            const dFac = registerKey('facturas');
             unsub.push(
-                onSnapshot(collection(db, 'remitos'), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
-                onSnapshot(collection(db, 'clientes'), (s) => setClientes(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, sucursales: data.sucursales || [], telefonos: data.telefonos || [], emails: data.emails || [], preciosEspeciales: data.preciosEspeciales || [] } as Cliente; }))),
-                onSnapshot(collection(db, 'registrosPago'), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
-                onSnapshot(collection(db, 'facturas'), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })))
+                onSnapshot(collection(db, 'remitos'), (s) => { setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; })); dRem(); }, handleError('remitos', dRem)),
+                onSnapshot(collection(db, 'clientes'), (s) => { setClientes(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, sucursales: data.sucursales || [], telefonos: data.telefonos || [], emails: data.emails || [], preciosEspeciales: data.preciosEspeciales || [] } as Cliente; })); dCli(); }, handleError('clientes', dCli)),
+                onSnapshot(collection(db, 'registrosPago'), (s) => { setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; })); dPag(); }, handleError('registrosPago', dPag)),
+                onSnapshot(collection(db, 'facturas'), (s) => { setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })); dFac(); }, handleError('facturas', dFac))
             );
         } else if (isCliente && user.clienteId) {
+            const dRem = registerKey('remitos');
+            const dCli = registerKey('clientes');
+            const dPag = registerKey('registrosPago');
+            const dFac = registerKey('facturas');
             unsub.push(
-                onSnapshot(query(collection(db, 'remitos'), where('clienteId', '==', user.clienteId)), (s) => setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; }))),
-                onSnapshot(doc(db, 'clientes', user.clienteId), (d) => setClientes(d.exists() ? [{ id: d.id, ...d.data(), sucursales: d.data().sucursales || [], telefonos: d.data().telefonos || [], emails: d.data().emails || [], preciosEspeciales: d.data().preciosEspeciales || [] } as Cliente] : [])),
-                onSnapshot(query(collection(db, 'registrosPago'), where('clienteId', '==', user.clienteId)), (s) => setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; }))),
-                onSnapshot(query(collection(db, 'facturas'), where('clienteId', '==', user.clienteId)), (s) => setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })))
+                onSnapshot(query(collection(db, 'remitos'), where('clienteId', '==', user.clienteId)), (s) => { setRemitos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], recambios: data.recambios || [], pagoIds: data.pagoIds || [] } as Remito; })); dRem(); }, handleError('remitos', dRem)),
+                onSnapshot(doc(db, 'clientes', user.clienteId), (d) => { setClientes(d.exists() ? [{ id: d.id, ...d.data(), sucursales: d.data().sucursales || [], telefonos: d.data().telefonos || [], emails: d.data().emails || [], preciosEspeciales: d.data().preciosEspeciales || [] } as Cliente] : []); dCli(); }, handleError('clientes', dCli)),
+                onSnapshot(query(collection(db, 'registrosPago'), where('clienteId', '==', user.clienteId)), (s) => { setRegistrosPago(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, origen: data.origen || { tipo: 'desconocido', id: 'N/A' } } as RegistroPago; })); dPag(); }, handleError('registrosPago', dPag)),
+                onSnapshot(query(collection(db, 'facturas'), where('clienteId', '==', user.clienteId)), (s) => { setFacturas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, remitosIds: data.remitosIds || [], pagoIds: data.pagoIds || [] } as Factura; })); dFac(); }, handleError('facturas', dFac))
             );
         }
 
         if (isAdmin || isRepartidor) {
+            const dUsu = registerKey('usuarios');
+            const dVen = registerKey('ventasVendedor');
+            const dPla = registerKey('planillas');
+            const dCau = registerKey('causasRecambio');
             unsub.push(
-                onSnapshot(collection(db, 'usuarios'), (s) => setUsuarios(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, comisiones: data.comisiones || [], preciosEspeciales: data.preciosEspeciales || [] } as Usuario; }))),
-                onSnapshot(collection(db, 'ventasVendedor'), (s) => setVentasVendedor(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], pagoIds: data.pagoIds || [] } as VentaVendedor; }))),
-                onSnapshot(collection(db, 'planillas'), (s) => setPlanillas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, cargaInicial: data.cargaInicial || [], recargas: data.recargas || [], devolucion: data.devolucion || [] } as PlanillaDiaria; }))),
-                onSnapshot(collection(db, 'causasRecambio'), (s) => setCausasRecambio(s.docs.map(d => ({ id: d.id, ...d.data() } as CausaRecambio))))
+                onSnapshot(collection(db, 'usuarios'), (s) => { setUsuarios(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, comisiones: data.comisiones || [], preciosEspeciales: data.preciosEspeciales || [] } as Usuario; })); dUsu(); }, handleError('usuarios', dUsu)),
+                onSnapshot(collection(db, 'ventasVendedor'), (s) => { setVentasVendedor(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, movimientos: data.movimientos || [], pagoIds: data.pagoIds || [] } as VentaVendedor; })); dVen(); }, handleError('ventasVendedor', dVen)),
+                onSnapshot(collection(db, 'planillas'), (s) => { setPlanillas(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, cargaInicial: data.cargaInicial || [], recargas: data.recargas || [], devolucion: data.devolucion || [] } as PlanillaDiaria; })); dPla(); }, handleError('planillas', dPla)),
+                onSnapshot(collection(db, 'causasRecambio'), (s) => { setCausasRecambio(s.docs.map(d => ({ id: d.id, ...d.data() } as CausaRecambio))); dCau(); }, handleError('causasRecambio', dCau))
             );
         }
 
         if (isAdmin) {
             const logsQuery = query(collection(db, 'system_logs'), orderBy('timestamp', 'desc'), limit(100));
+            const dGas = registerKey('gastos');
+            const dCon = registerKey('contratos');
+            const dSer = registerKey('servicios');
+            const dMov = registerKey('movimientosStockPlanta');
+            const dCie = registerKey('cierres_planta');
+            const dLog = registerKey('system_logs');
             unsub.push(
-                onSnapshot(collection(db, 'gastos'), (s) => setGastos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, pagos: data.pagos || [] } as Gasto; }))),
-                onSnapshot(collection(db, 'contratos'), (s) => setContratos(s.docs.map(d => ({ id: d.id, ...d.data() } as Contrato)))),
-                onSnapshot(collection(db, 'servicios'), (s) => setServicios(s.docs.map(d => ({ id: d.id, ...d.data() } as Servicio)))),
-                onSnapshot(collection(db, 'movimientosStockPlanta'), (s) => setMovimientosStockPlanta(s.docs.map(d => ({ id: d.id, ...d.data() } as MovimientoStockPlanta)))),
-                onSnapshot(collection(db, 'cierres_planta'), (s) => setCierresPlanta(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, saldos: data.saldos || [] } as CierrePlanta; }))),
-                onSnapshot(logsQuery, (s) => setLogs(s.docs.map(d => ({ id: d.id, ...d.data() } as LogEntry))))
+                onSnapshot(collection(db, 'gastos'), (s) => { setGastos(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, pagos: data.pagos || [] } as Gasto; })); dGas(); }, handleError('gastos', dGas)),
+                onSnapshot(collection(db, 'contratos'), (s) => { setContratos(s.docs.map(d => ({ id: d.id, ...d.data() } as Contrato))); dCon(); }, handleError('contratos', dCon)),
+                onSnapshot(collection(db, 'servicios'), (s) => { setServicios(s.docs.map(d => ({ id: d.id, ...d.data() } as Servicio))); dSer(); }, handleError('servicios', dSer)),
+                onSnapshot(collection(db, 'movimientosStockPlanta'), (s) => { setMovimientosStockPlanta(s.docs.map(d => ({ id: d.id, ...d.data() } as MovimientoStockPlanta))); dMov(); }, handleError('movimientosStockPlanta', dMov)),
+                onSnapshot(collection(db, 'cierres_planta'), (s) => { setCierresPlanta(s.docs.map(d => { const data = d.data(); return { id: d.id, ...data, saldos: data.saldos || [] } as CierrePlanta; })); dCie(); }, handleError('cierres_planta', dCie)),
+                onSnapshot(logsQuery, (s) => { setLogs(s.docs.map(d => ({ id: d.id, ...d.data() } as LogEntry))); dLog(); }, handleError('system_logs', dLog))
             );
         }
 
+        if (expectedKeys.length === 0) {
+            setIsLoadingData(false);
+        }
+
         return () => {
+            active = false;
             unsub.forEach(fn => fn());
         };
     }, [user]);
@@ -1163,12 +1212,14 @@ const useDataStoreInternal = () => {
         preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
         proveedores, facturasProveedor, pagosProveedor,
         cierresPlanta,
+        isLoadingData,
         ...actions,
     }), [
         remitos, clientes, usuarios, productos, registrosPago, gastos, ventasVendedor, facturas, contratos, servicios, planillas, movimientosStockPlanta, empresaSettings, logs, causasRecambio,
         preformas, moldes, produccionSoplado, entregasSoplado, insumosSoplado,
         proveedores, facturasProveedor, pagosProveedor,
         cierresPlanta,
+        isLoadingData,
         actions,
     ]);
 
