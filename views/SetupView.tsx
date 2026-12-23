@@ -60,22 +60,26 @@ const SetupView: React.FC<SetupViewProps> = ({ onConfigured }) => {
           jsonStr = jsonStr.substring(firstBrace, lastBrace + 1);
         }
 
-        let config;
+        let config: Record<string, any> | null = null;
         try {
-          // eslint-disable-next-line no-new-func
-          config = new Function('return ' + jsonStr)();
+          config = JSON.parse(jsonStr);
         } catch {
-          try {
-            config = JSON.parse(jsonStr);
-          } catch {
-            throw new Error(
-              "No se pudo interpretar el código. Asegurate de copiar solo el objeto de configuración (desde '{' hasta '}')."
-            );
+          // Safe fallback for unquoted JS object snippets copied from Firebase Console
+          const parsed: Record<string, string> = {};
+          const pairRegex = /["']?([a-zA-Z][a-zA-Z0-9_]*)["']?\s*:\s*["']([^"']*)["']/g;
+          let match: RegExpExecArray | null;
+          while ((match = pairRegex.exec(jsonStr)) !== null) {
+            parsed[match[1]] = match[2];
+          }
+          if (Object.keys(parsed).length > 0) {
+            config = parsed;
           }
         }
 
         if (!config || !config.apiKey || !config.projectId) {
-          throw new Error("El código no contiene 'apiKey' o 'projectId'. Verificá las credenciales.");
+          throw new Error(
+            "No se pudo interpretar el código o faltan 'apiKey' / 'projectId'. Copiá el bloque firebaseConfig completo."
+          );
         }
 
         const success = initFirebase(config);

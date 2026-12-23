@@ -70,7 +70,7 @@ import {
 import { cleanUndefineds } from '../src/shared/utils/sanitize';
 import { getLocalDateString } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
-import { isPluginEnabledById } from '../src/core/plugins/config';
+import { getPluginConfig, isPluginEnabledById } from '../src/core/plugins/config';
 
 const APP_LOG_VERSION = '2.9.0';
 
@@ -950,6 +950,14 @@ const useDataStoreInternal = () => {
         await batch.commit();
     }, [produccionSoplado, moldes, preformas]);
 
+    const isSopladoPlantIntegrated = useCallback(() => {
+        const cfg = getPluginConfig<{ integratedWithPlant?: boolean; integrationEnabled?: boolean }>(
+            empresaSettings,
+            'soplado'
+        );
+        return (cfg.integratedWithPlant ?? cfg.integrationEnabled) === true;
+    }, [empresaSettings]);
+
     const addEntregaSoplado = useCallback(async (entrega: Omit<EntregaSoplado, 'id'>) => {
         const batch = writeBatch(db);
         
@@ -964,7 +972,7 @@ const useDataStoreInternal = () => {
             batch.update(doc(db, 'moldes', moldeUpdates.moldeId), { stockActual: moldeUpdates.newStock });
         }
 
-        if (entrega.destino === 'PLANTA') {
+        if (entrega.destino === 'PLANTA' && isSopladoPlantIntegrated()) {
             const plantaUpdates = calculateEntregaPlantaUpdates(entrega, productos);
             if (plantaUpdates) {
                 batch.update(doc(db, 'productos', plantaUpdates.productoId), { stockEnvases: plantaUpdates.newStockEnvases });
@@ -978,7 +986,7 @@ const useDataStoreInternal = () => {
         });
 
         await batch.commit();
-    }, [moldes, productos, insumosSoplado]);
+    }, [moldes, productos, insumosSoplado, isSopladoPlantIntegrated]);
 
     const deleteEntregaSoplado = useCallback(async (id: string) => {
         const entrega = entregasSoplado.find(e => e.id === id);
@@ -993,7 +1001,7 @@ const useDataStoreInternal = () => {
             batch.update(doc(db, 'moldes', revertMoldeUpdates.moldeId), { stockActual: revertMoldeUpdates.newStock });
         }
 
-        if (entrega.destino === 'PLANTA') {
+        if (entrega.destino === 'PLANTA' && isSopladoPlantIntegrated()) {
             const revertPlantaUpdates = calculateEntregaPlantaReversions(entrega, productos);
             if (revertPlantaUpdates) {
                 batch.update(doc(db, 'productos', revertPlantaUpdates.productoId), { stockEnvases: revertPlantaUpdates.newStockEnvases });
@@ -1010,18 +1018,19 @@ const useDataStoreInternal = () => {
         batch.delete(doc(db, 'entregas_soplado', id));
 
         await batch.commit();
-    }, [entregasSoplado, moldes, productos, insumosSoplado]);
+    }, [entregasSoplado, moldes, productos, insumosSoplado, isSopladoPlantIntegrated]);
 
     const updateEntregaSoplado = useCallback(async (entrega: EntregaSoplado) => {
         const oldEntrega = entregasSoplado.find(e => e.id === entrega.id);
         if (!oldEntrega) return;
 
         const batch = writeBatch(db);
+        const plantIntegrated = isSopladoPlantIntegrated();
 
         // Old Reversals
         const insumoReversas = calculateInsumoStockReversions(oldEntrega, insumosSoplado);
         const moldeReversas = calculateEntregaMoldeReversions(oldEntrega, moldes);
-        const plantaReversas = oldEntrega.destino === 'PLANTA' ? calculateEntregaPlantaReversions(oldEntrega, productos) : null;
+        const plantaReversas = oldEntrega.destino === 'PLANTA' && plantIntegrated ? calculateEntregaPlantaReversions(oldEntrega, productos) : null;
 
         let insumoStocks = new Map(insumosSoplado.map(i => [i.id, Number(i.stockActual) || 0]));
         let moldeStocks = new Map(moldes.map(m => [m.id, Number(m.stockActual) || 0]));
@@ -1041,7 +1050,7 @@ const useDataStoreInternal = () => {
         const newMoldeUpdates = calculateEntregaMoldeUpdates(entrega, virtualMoldes);
         if (newMoldeUpdates) moldeStocks.set(newMoldeUpdates.moldeId, newMoldeUpdates.newStock);
         
-        const newPlantaUpdates = entrega.destino === 'PLANTA' ? calculateEntregaPlantaUpdates(entrega, virtualProductos) : null;
+        const newPlantaUpdates = entrega.destino === 'PLANTA' && plantIntegrated ? calculateEntregaPlantaUpdates(entrega, virtualProductos) : null;
         if (newPlantaUpdates) prodEnvasesStocks.set(newPlantaUpdates.productoId, newPlantaUpdates.newStockEnvases);
 
         // Apply changes

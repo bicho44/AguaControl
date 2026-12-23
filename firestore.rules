@@ -1,34 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // ===============================================================
     // Helper Functions
     // ===============================================================
     function isAuthenticated() {
       return request.auth != null;
     }
-    
+
+    function userDocExists() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
     function getUserData() {
       return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
     }
-    
+
     function isAdmin() {
-      return isAuthenticated() && 
-        (getUserData().rol == 'Administrador' || 
-         (request.auth.token.email == "johnkingbear@gmail.com" && request.auth.token.email_verified == true));
+      return isAuthenticated() && (
+        (userDocExists() && getUserData().rol == 'Administrador') ||
+        (request.auth.token.email == "johnkingbear@gmail.com" && request.auth.token.email_verified == true)
+      );
     }
-    
+
     function isSoplador() {
-      return isAuthenticated() && getUserData().rol == 'Soplador';
+      return userDocExists() && getUserData().rol == 'Soplador';
     }
-    
+
     function isRepartidor() {
-      return isAuthenticated() && getUserData().rol == 'Repartidor';
+      return userDocExists() && getUserData().rol == 'Repartidor';
     }
 
     // ===============================================================
-    // Rules
+    // Rules (hardened for single-tenant-per-project SaaS)
     // ===============================================================
 
     // Admins have full access to everything
@@ -39,17 +45,6 @@ service cloud.firestore {
     // Soplador access
     match /preformas/{preformaId} {
       allow read, write: if isSoplador();
-    }
-    
-    // Ojo Magico
-    match /ojo_magico_queue/{queueId} {
-      allow read, write: if isAuthenticated();
-    }
-    match /proveedores/{provId} {
-      allow read, write: if isAuthenticated();
-    }
-    match /facturas_proveedor/{facId} {
-      allow read, write: if isAuthenticated();
     }
     match /moldes/{moldeId} {
       allow read, write: if isSoplador();
@@ -63,20 +58,33 @@ service cloud.firestore {
     match /entregas_soplado/{entregaId} {
       allow read, write: if isSoplador();
     }
+
+    // Proveedores & Ojo Mágico — admin only
+    match /ojo_magico_queue/{queueId} {
+      allow read, write: if isAdmin();
+    }
+    match /proveedores/{provId} {
+      allow read, write: if isAdmin();
+    }
+    match /facturas_proveedor/{facId} {
+      allow read, write: if isAdmin();
+    }
+    match /pagos_proveedor/{pagoId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Productos (deduplicated rule for Soplador + Repartidor)
     match /productos/{prodId} {
-      allow read: if isSoplador();
-      allow update: if isSoplador() && 
+      allow read: if isSoplador() || isRepartidor();
+      allow update: if isSoplador() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockEnvases']);
     }
 
-    // Repartidor access (existing logic)
+    // Repartidor access
     match /remitos/{remitoId} {
       allow read, write: if isRepartidor();
     }
     match /clientes/{clienteId} {
-      allow read: if isRepartidor();
-    }
-    match /productos/{prodId} {
       allow read: if isRepartidor();
     }
     match /planillas/{planillaId} {
@@ -100,10 +108,13 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
-    
-    // Usuarios
+
+    // Usuarios: lectura propia o admin; auto-edición de perfil sin cambiar rol
     match /usuarios/{userId} {
       allow read: if isAuthenticated();
+      allow update: if isAuthenticated() &&
+        request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'avatarUrl', 'telefono', 'direccion']);
     }
   }
 }

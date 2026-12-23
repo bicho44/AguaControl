@@ -21,12 +21,33 @@ Analiza esta factura de proveedor de Argentina. Extrae los datos en formato JSON
 - observacionesMarkdown: descripción concisa en Markdown de los ítems principales
 `;
 
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
+// ~7.5 MB binary payload expressed in base64 characters
+const MAX_BASE64_LENGTH = 10 * 1024 * 1024;
+
+async function verifyFirebaseIdToken(idToken: string, firebaseWebApiKey: string): Promise<boolean> {
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseWebApiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    }
+  );
+  if (!response.ok) return false;
+  const payload = await response.json();
+  return Array.isArray(payload?.users) && payload.users.length > 0 && !payload.users[0].disabled;
+}
+
 /**
  * POST /api/v1/ocr/factura
  * Server-side Gemini OCR proxy so GEMINI_API_KEY is never exposed in the client bundle.
- *
- * Security note: before routing production traffic here, wire Firebase Admin SDK
- * verifyIdToken + role/plugin check (see docs/API_DESIGN.md).
  */
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -49,6 +70,45 @@ export default async function handler(req: any, res: any) {
     });
   }
 
+  const firebaseWebApiKey = process.env.FIREBASE_WEB_API_KEY || process.env.VITE_FIREBASE_API_KEY;
+  if (!firebaseWebApiKey) {
+    return res.status(503).json({
+      error: {
+        code: 'CONFIG_MISSING',
+        message: 'FIREBASE_WEB_API_KEY no está configurada en el servidor para validar la sesión.',
+      },
+    });
+  }
+
+  const idToken = authHeader.slice('Bearer '.length).trim();
+  if (!idToken) {
+    return res.status(401).json({
+      error: {
+        code: 'UNAUTHENTICATED',
+        message: 'Token de autenticación vacío.',
+      },
+    });
+  }
+
+  try {
+    const valid = await verifyFirebaseIdToken(idToken, firebaseWebApiKey);
+    if (!valid) {
+      return res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Token de autenticación inválido o expirado.',
+        },
+      });
+    }
+  } catch {
+    return res.status(503).json({
+      error: {
+        code: 'AUTH_SERVICE_ERROR',
+        message: 'No se pudo verificar la sesión con Firebase Auth.',
+      },
+    });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
@@ -65,6 +125,24 @@ export default async function handler(req: any, res: any) {
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Los campos fileBase64 y mimeType son obligatorios.',
+      },
+    });
+  }
+
+  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Tipo de archivo no soportado. Permitidos: JPEG, PNG, WEBP o PDF.',
+      },
+    });
+  }
+
+  if (fileBase64.length > MAX_BASE64_LENGTH) {
+    return res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'El archivo supera el tamaño máximo permitido.',
       },
     });
   }
@@ -97,7 +175,19 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    return res.status(200).json({ data: JSON.parse(text.trim()) });
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text.trim());
+    } catch {
+      return res.status(502).json({
+        error: {
+          code: 'UPSTREAM_ERROR',
+          message: 'El servicio de OCR devolvió una respuesta inválida.',
+        },
+      });
+    }
+
+    return res.status(200).json({ data: parsed });
   } catch (error: any) {
     const message = error?.message || 'No se pudo analizar la factura.';
     const status = message.includes('429') ? 429 : 502;

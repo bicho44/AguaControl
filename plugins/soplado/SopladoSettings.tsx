@@ -5,10 +5,10 @@ import { getPluginConfig, updatePluginConfig } from '../../src/core/plugins/conf
 import { PluginSettingsProps } from '../types';
 
 const SopladoSettings: React.FC<PluginSettingsProps> = ({ settings, updateSettings }) => {
-  const storedConfig = getPluginConfig<{ enabled?: boolean; integrationEnabled?: boolean }>(settings, 'soplado');
+  const storedConfig = getPluginConfig<{ enabled?: boolean; integratedWithPlant?: boolean; integrationEnabled?: boolean }>(settings, 'soplado');
   const config = {
     enabled: storedConfig.enabled === true,
-    integrationEnabled: storedConfig.integrationEnabled === true,
+    integratedWithPlant: storedConfig.integratedWithPlant ?? storedConfig.integrationEnabled === true,
   };
 
   const handleChange = (field: string, value: any) => {
@@ -37,9 +37,9 @@ const SopladoSettings: React.FC<PluginSettingsProps> = ({ settings, updateSettin
             <label className={`${dv.banner} ${dv.bannerSuccess}`} style={{ cursor: 'pointer', alignItems: 'center' }}>
               <input
                 type="checkbox"
-                id="integrationEnabled"
-                checked={config.integrationEnabled}
-                onChange={(e) => handleChange('integrationEnabled', e.target.checked)}
+                id="integratedWithPlant"
+                checked={config.integratedWithPlant}
+                onChange={(e) => handleChange('integratedWithPlant', e.target.checked)}
                 style={{ width: 16, height: 16, accentColor: 'var(--color-brand-600)' }}
               />
               <div>

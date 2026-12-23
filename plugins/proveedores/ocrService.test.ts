@@ -1,67 +1,54 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractFacturaData } from './ocrService';
+import { apiFetch, ApiError } from '../../src/core/api/client';
 
-// Mocking @google/genai SDK
-vi.mock('@google/genai', () => {
-    class MockGoogleGenAI {
-        models = {
-            generateContent: vi.fn().mockResolvedValue({
-                text: JSON.stringify({
-                    tipoComprobante: 'A',
-                    numero: '0001-00000123',
-                    fechaEmision: '2026-04-20',
-                    fechaVencimiento: '2026-05-20',
-                    subtotalNeto: 1000,
-                    importeIva: 210,
-                    alicuotaIva: 21,
-                    percepciones: 0,
-                    total: 1210,
-                    proveedorNombre: 'PRUEBA SA',
-                    proveedorCuit: '30-12345678-9'
-                })
-            })
-        };
-    }
-
-    return {
-        GoogleGenAI: MockGoogleGenAI,
-        Type: {
-            OBJECT: 'OBJECT',
-            STRING: 'STRING',
-            NUMBER: 'NUMBER'
-        }
-    };
+vi.mock('../../src/core/api/client', async () => {
+  const actual = await vi.importActual<typeof import('../../src/core/api/client')>(
+    '../../src/core/api/client'
+  );
+  return {
+    ...actual,
+    apiFetch: vi.fn(),
+  };
 });
 
-describe('ocrService within plugin', () => {
-    it('debería contactar con la API de Gemini y devolver JSON parseado', async () => {
-        const dummyBase64 = 'dummybase64string';
-        const dummyMime = 'image/jpeg';
-        
-        // Mock environment variables using vi.stubEnv if supported, or just ensure OCR finds a key
-        vi.stubEnv('VITE_GEMINI_API_KEY', 'test-key');
+describe('ocrService (proxy /api/v1/ocr/factura)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-        const result = await extractFacturaData(dummyBase64, dummyMime);
-        
-        expect(result).toBeDefined();
-        expect(result.tipoComprobante).toBe('A');
-        expect(result.total).toBe(1210);
-        expect(result.importeIva).toBe(210);
-        expect(result.proveedorNombre).toBe('PRUEBA SA');
+  it('envía el archivo al proxy y devuelve data parseada', async () => {
+    const mockData = {
+      tipoComprobante: 'A',
+      numero: '0001-00000123',
+      total: 1210,
+      importeIva: 210,
+      proveedorNombre: 'PRUEBA SA',
+    };
+    vi.mocked(apiFetch).mockResolvedValue({ data: mockData });
+
+    const result = await extractFacturaData('dummybase64', 'image/jpeg');
+
+    expect(apiFetch).toHaveBeenCalledWith('/ocr/factura', {
+      method: 'POST',
+      body: JSON.stringify({ fileBase64: 'dummybase64', mimeType: 'image/jpeg' }),
     });
+    expect(result).toEqual(mockData);
+  });
 
-    it('debería fallar si no hay API key', async () => {
-        const originalEnv = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-        if ((import.meta as any).env) {
-            (import.meta as any).env.VITE_GEMINI_API_KEY = '';
-        }
-        vi.stubEnv('VITE_GEMINI_API_KEY', '');
-        vi.stubEnv('GEMINI_API_KEY', '');
-        
-        await expect(extractFacturaData('b64', 'mime')).rejects.toThrow(/API Key de Gemini no encontrada/);
+  it('mapea 429 del servidor a 429_QUOTA_EXCEEDED', async () => {
+    vi.mocked(apiFetch).mockRejectedValue(
+      new ApiError(429, { code: 'RATE_LIMITED', message: 'Quota exceeded' })
+    );
 
-        if ((import.meta as any).env) {
-            (import.meta as any).env.VITE_GEMINI_API_KEY = originalEnv;
-        }
-    });
+    await expect(extractFacturaData('b64', 'image/jpeg')).rejects.toThrow('429_QUOTA_EXCEEDED');
+  });
+
+  it('mapea 503 CONFIG_MISSING a mensaje de configuración', async () => {
+    vi.mocked(apiFetch).mockRejectedValue(
+      new ApiError(503, { code: 'CONFIG_MISSING', message: 'GEMINI_API_KEY no configurada' })
+    );
+
+    await expect(extractFacturaData('b64', 'image/jpeg')).rejects.toThrow(/Error de Configuración/);
+  });
 });

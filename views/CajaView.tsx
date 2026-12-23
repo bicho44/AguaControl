@@ -13,7 +13,7 @@ import {
   TipoVendedor,
   CombinedMovement,
 } from '../types';
-import plugins from '../plugins';
+import plugins, { isPluginEnabled } from '../plugins';
 import Modal from '../components/Modal';
 import { Button, Card, Input } from '../src/shared/ui';
 import dv from '../src/shared/ui/DataView.module.css';
@@ -173,7 +173,7 @@ const CajaView: React.FC<CajaViewProps> = ({
 
   const extraMovementsFromPlugins = useMemo(() => {
     let extra: CombinedMovement[] = [];
-    plugins.filter(p => !p.isEnabled || p.isEnabled(dataStore?.empresaSettings)).forEach(plugin => {
+    plugins.filter(p => isPluginEnabled(p, dataStore?.empresaSettings)).forEach(plugin => {
       if (plugin.getCajaMovements) {
         extra = [...extra, ...plugin.getCajaMovements(dataStore)];
       }
