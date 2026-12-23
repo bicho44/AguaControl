@@ -161,6 +161,13 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
               if (!isMobileMode && inputRef.current) inputRef.current.select();
             }
           }}
+          onBlur={(e) => {
+            if (!isMobileMode && !wrapperRef.current?.contains(e.relatedTarget as Node)) {
+              setIsOpen(false);
+              setIsTyping(false);
+              setSearchTerm('');
+            }
+          }}
           onClick={() => { if (!disabled && !isOpen) setIsOpen(true); }}
           placeholder={placeholder}
           disabled={disabled}
@@ -225,6 +232,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
               {filteredOptions.length > 0 ? filteredOptions.map((opt, idx) => (
                 <li
                   key={opt.value}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(opt.value)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   className={`${styles.option} ${idx === highlightedIndex ? styles.optionHighlighted : ''} ${opt.value === value ? styles.optionSelected : ''}`}

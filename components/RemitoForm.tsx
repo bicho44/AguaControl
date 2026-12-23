@@ -132,10 +132,6 @@ const RemitoForm: React.FC<RemitoFormProps> = ({
       setFormData(prev => ({ ...prev, clienteId: '', vendedorId: option.originalId, sucursalId: '' }));
       onVendedorChange?.(option.originalId);
     }
-
-    if (!isReadOnly) {
-      setTimeout(() => document.getElementById('producto-select-0')?.focus(), 100);
-    }
   };
 
   const productosOptions = useMemo(() =>
@@ -250,21 +246,30 @@ const RemitoForm: React.FC<RemitoFormProps> = ({
     return () => clearTimeout(timer);
   }, [isReadOnly]);
 
+  const movimientosRef = React.useRef(formData.movimientos);
+  movimientosRef.current = formData.movimientos;
+
   useEffect(() => {
     if (isReadOnly || window.innerWidth < 1024 || !formData.clienteId) return;
     const needsBranch = clienteSucursales.length > 1;
     const hasBranch = !!formData.sucursalId;
     if (needsBranch && !hasBranch) {
-      setTimeout(() => document.getElementById('sucursal-select')?.focus(), 100);
-    } else if (!needsBranch || hasBranch) {
-      setTimeout(() => {
+      const timer = setTimeout(() => document.getElementById('sucursal-select')?.focus(), 100);
+      return () => clearTimeout(timer);
+    }
+    const timer = setTimeout(() => {
+      const hasAutoProduct = !!movimientosRef.current?.[0]?.productoId;
+      if (hasAutoProduct) {
         const input = document.getElementById('entregados-input-0');
         if (input) {
           input.focus();
           if (input instanceof HTMLInputElement) input.select();
         }
-      }, 200);
-    }
+      } else {
+        document.getElementById('producto-select-0')?.focus();
+      }
+    }, 150);
+    return () => clearTimeout(timer);
   }, [formData.clienteId, formData.sucursalId, clienteSucursales.length, isReadOnly]);
 
   const currentAddress = useMemo(() => {
