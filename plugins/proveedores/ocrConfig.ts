@@ -35,11 +35,11 @@ export const OCR_PRESETS: OcrPreset[] = [
   },
   {
     id: 'groq',
-    label: 'Groq (Llama Vision)',
+    label: 'Groq (Qwen 3.8 Vision)',
     provider: 'openai_compatible',
     baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-    hint: 'Muy rápido y bajo costo con modelos Llama multimodales.',
+    model: 'qwen/qwen3.8-27b',
+    hint: 'Muy rápido y bajo costo. Modelo multimodal oficial vigente en Groq.',
   },
   {
     id: 'xai',
